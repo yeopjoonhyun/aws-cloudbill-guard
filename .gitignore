@@ -41,3 +41,6 @@ out/
 *.pem
 application-local.*
 data/
+
+### 브라우저 확인용 스크린샷 ###
+.playwright-mcp/
