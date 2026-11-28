@@ -1,0 +1,40 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.2.0'
+	id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.cloudbillguard'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+	runtimeOnly 'com.mysql:mysql-connector-j'
+	testImplementation 'org.springframework.boot:spring-boot-starter-jdbc-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}
+
+// 가짜 데이터 생성 (DB 필요 없음): ./gradlew fakeData  또는  ./gradlew fakeData --args="--seed 7"
+tasks.register('fakeData', JavaExec) {
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'com.cloudbillguard.fakedata.FakeDataGenerator'
+}
+
+// 곧 없어질 기능을 쓰면 어디서 쓰는지 자세히 보여 준다
+tasks.withType(JavaCompile).configureEach {
+	options.compilerArgs << '-Xlint:deprecation'
+}

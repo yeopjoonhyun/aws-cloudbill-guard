@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# 로컬 MySQL에 cloudbill DB와 앱 전용 사용자를 만들고 .env를 쓴다. 여러 번 실행해도 안전하다.
+# 실행: ./scripts/setup-local-db.sh   (root 비밀번호를 한 번 물어본다)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+MYSQL=$(command -v mysql || echo /usr/local/mysql/bin/mysql)
+# 비밀번호 정책(대·소문자, 숫자, 특수문자)을 통과하도록 앞뒤에 고정 글자를 붙인다
+PW="Cb_$(openssl rand -hex 12)_X9"
+
+"$MYSQL" -u root -p <<SQL
+CREATE DATABASE IF NOT EXISTS cloudbill CHARACTER SET utf8mb4;
+CREATE USER IF NOT EXISTS 'cloudbill'@'localhost' IDENTIFIED BY '$PW';
+ALTER USER 'cloudbill'@'localhost' IDENTIFIED BY '$PW';
+GRANT ALL PRIVILEGES ON cloudbill.* TO 'cloudbill'@'localhost';
+SQL
+
+# DB 작업이 성공했을 때만 여기까지 온다 (set -e)
+cat > .env <<EOF
+DB_URL=jdbc:mysql://localhost:3306/cloudbill?rewriteBatchedStatements=true
+DB_USERNAME=cloudbill
+DB_PASSWORD=$PW
+EOF
+chmod 600 .env
+echo "완료: .env를 만들었습니다. 다음: set -a; source .env; set +a; ./gradlew bootRun"
