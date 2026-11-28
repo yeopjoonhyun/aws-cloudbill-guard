@@ -51,4 +51,13 @@ class FakeDataGeneratorTest {
 				.count();
 		assertEquals((long) ERRORS.get("INVOICE_MISMATCH"), mismatched);
 	}
+
+	@Test
+	void 계정이_100개를_넘어도_계정_ID는_12자리다() throws Exception {
+		FakeDataGenerator.generate(1, 101, YearMonth.of(2026, 9), 2, Map.of(), dir);
+		long wrong = Files.readAllLines(dir.resolve("fake_cur_seed1.csv")).stream().skip(1)
+				.map(l -> l.split(",")[4]) // line_item_usage_account_id
+				.filter(id -> id.length() != 12).count();
+		assertEquals(0, wrong);
+	}
 }

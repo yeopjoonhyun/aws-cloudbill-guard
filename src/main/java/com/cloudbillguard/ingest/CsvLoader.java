@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.zip.GZIPInputStream;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -63,44 +64,59 @@ public class CsvLoader {
 		loadCur(dir.resolve("fake_cur_seed" + seed + ".csv"));
 	}
 
-	/** CUR 파일(.csv 또는 .csv.gz) 하나를 넣는다. 파일에 없는 열은 무시하고, 필요한 열이 없으면 멈춘다. */
+	static final int BATCH = 5000;
+
+	/**
+	 * CUR 파일(.csv 또는 .csv.gz) 하나를 넣는다. 파일에 없는 열은 무시하고, 필요한 열이 없으면 멈춘다.
+	 * 파일을 한 줄씩 읽어 5,000행씩 보낸다. 파일 전체를 메모리에 올리면 100만 행에서 메모리가 모자란다 (docs/decisions.md).
+	 * 1번째 읽기: 지우고 다시 넣을 (결제 계정, 청구 기간)만 모은다. 2번째 읽기: 실제로 넣는다.
+	 */
 	@Transactional
-	public int loadCur(Path file) throws IOException {
+	public long loadCur(Path file) throws IOException {
 		long started = System.currentTimeMillis();
-		List<Map<String, String>> rows = readCsv(file);
 		Set<List<Object>> payerPeriods = new LinkedHashSet<>();
-		for (Map<String, String> r : rows) {
-			payerPeriods.add(List.of(required(r, "bill_payer_account_id"), day(required(r, "bill_billing_period_start_date"))));
-		}
+		eachRow(file, r -> payerPeriods.add(
+				List.of(required(r, "bill_payer_account_id"), day(required(r, "bill_billing_period_start_date")))));
 		for (List<Object> pp : payerPeriods) {
 			jdbc.update("DELETE FROM billing_line_item WHERE bill_payer_account_id = ? AND bill_billing_period_start_date = ?",
 					pp.get(0), pp.get(1));
 		}
 		String source = file.getFileName().toString();
-		jdbc.batchUpdate("""
+		String sql = """
 				INSERT INTO billing_line_item (identity_line_item_id, bill_billing_period_start_date, bill_invoice_id,
 				  bill_payer_account_id, line_item_usage_account_id, line_item_line_item_type, line_item_product_code,
 				  line_item_usage_type, line_item_resource_id, line_item_usage_start_date, line_item_usage_amount,
 				  line_item_unblended_rate, line_item_unblended_cost, product_region_code, resource_tags, source_file)
-				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", rows.stream().map(r -> new Object[] {
-				required(r, "identity_line_item_id"),
-				day(r.get("bill_billing_period_start_date")),
-				blank(r.get("bill_invoice_id")),
-				r.get("bill_payer_account_id"),
-				required(r, "line_item_usage_account_id"),
-				required(r, "line_item_line_item_type"),
-				required(r, "line_item_product_code"),
-				r.getOrDefault("line_item_usage_type", ""),
-				blank(r.get("line_item_resource_id")),
-				Timestamp.valueOf(Instant.parse(required(r, "line_item_usage_start_date")).atOffset(ZoneOffset.UTC).toLocalDateTime()),
-				decimal(r.get("line_item_usage_amount"), BigDecimal.ZERO),
-				decimal(r.get("line_item_unblended_rate"), null),
-				decimal(required(r, "line_item_unblended_cost"), null),
-				blank(r.get("product_region_code")),
-				blank(r.get("resource_tags")),
-				source}).toList());
-		System.out.printf("적재 완료: %s, %d행, %dms%n", source, rows.size(), System.currentTimeMillis() - started);
-		return rows.size();
+				VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""";
+		List<Object[]> batch = new ArrayList<>(BATCH);
+		long[] count = {0};
+		eachRow(file, r -> {
+			batch.add(new Object[] {
+					required(r, "identity_line_item_id"),
+					day(r.get("bill_billing_period_start_date")),
+					blank(r.get("bill_invoice_id")),
+					r.get("bill_payer_account_id"),
+					required(r, "line_item_usage_account_id"),
+					required(r, "line_item_line_item_type"),
+					required(r, "line_item_product_code"),
+					r.getOrDefault("line_item_usage_type", ""),
+					blank(r.get("line_item_resource_id")),
+					Timestamp.valueOf(Instant.parse(required(r, "line_item_usage_start_date")).atOffset(ZoneOffset.UTC).toLocalDateTime()),
+					decimal(r.get("line_item_usage_amount"), BigDecimal.ZERO),
+					decimal(r.get("line_item_unblended_rate"), null),
+					decimal(required(r, "line_item_unblended_cost"), null),
+					blank(r.get("product_region_code")),
+					blank(r.get("resource_tags")),
+					source});
+			count[0]++;
+			if (batch.size() == BATCH) {
+				jdbc.batchUpdate(sql, batch);
+				batch.clear();
+			}
+		});
+		if (!batch.isEmpty()) jdbc.batchUpdate(sql, batch);
+		System.out.printf("적재 완료: %s, %d행, %dms%n", source, count[0], System.currentTimeMillis() - started);
+		return count[0];
 	}
 
 	private void insert(String sql, Path csv, Function<Map<String, String>, Object[]> toValues) throws IOException {
@@ -109,20 +125,26 @@ public class CsvLoader {
 
 	// ---------- CSV 읽기 ----------
 
+	/** 작은 기준표용: 파일 전체를 읽어 목록으로 돌려준다. */
 	static List<Map<String, String>> readCsv(Path file) throws IOException {
+		List<Map<String, String>> rows = new ArrayList<>();
+		eachRow(file, rows::add);
+		return rows;
+	}
+
+	/** 한 줄씩 읽어 "열 이름 → 값" 묶음으로 넘긴다. 다 읽은 줄은 메모리에 남기지 않는다. */
+	static void eachRow(Path file, Consumer<Map<String, String>> action) throws IOException {
 		InputStream in = Files.newInputStream(file);
 		if (file.toString().endsWith(".gz")) in = new GZIPInputStream(in);
 		try (BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
 			List<String> header = parseLine(br.readLine());
-			List<Map<String, String>> rows = new ArrayList<>();
 			for (String line; (line = br.readLine()) != null; ) {
 				if (line.isEmpty()) continue;
 				List<String> values = parseLine(line);
 				Map<String, String> row = new HashMap<>();
 				for (int i = 0; i < header.size() && i < values.size(); i++) row.put(header.get(i), values.get(i));
-				rows.add(row);
+				action.accept(row);
 			}
-			return rows;
 		}
 	}
 

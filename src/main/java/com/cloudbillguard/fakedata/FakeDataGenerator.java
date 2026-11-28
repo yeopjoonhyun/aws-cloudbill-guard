@@ -79,7 +79,7 @@ public final class FakeDataGenerator {
 		this.priceChangeDay = start.plusMonths(1).atDay(15);
 		String[] rates = {"0.0500", "0.1000", "0.0300"}; // 앞쪽 계정 3개만 할인 약정이 있다
 		for (int i = 1; i <= accountCount; i++) {
-			String account = String.format("1000000000%02d", i);
+			String account = String.format("1%011d", i); // AWS 계정 ID는 항상 12자리
 			accounts.add(account);
 			if (i <= rates.length) discountRates.put(account, rates[i - 1]);
 		}

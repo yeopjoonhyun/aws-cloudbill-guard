@@ -22,6 +22,7 @@ AWS 청구 데이터를 검증해 정산 오류와 이상 비용을 찾는 도�
    ./gradlew bootRun --args="load-fake --seed 42"
    ./gradlew bootRun --args="load-cur 경로/실제CUR.csv.gz"   # 실제 CUR 파일
    ./gradlew bootRun --args="validate"                       # 검증 규칙 실행 (규칙 = src/main/resources/rules/*.sql)
+   ./gradlew bootRun --args="score --seeds 41-60"            # 탐지율·처리 시간 측정 (docs/measurement.md)
    ./gradlew test                                            # 전체 테스트 (테스트 전용 DB cloudbill_test 사용)
    ```
 

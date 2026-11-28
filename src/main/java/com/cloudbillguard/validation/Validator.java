@@ -32,8 +32,9 @@ public class Validator {
 		Resource[] rules = new PathMatchingResourcePatternResolver().getResources("classpath:rules/*.sql");
 		Arrays.sort(rules, Comparator.comparing(Resource::getFilename));
 		for (Resource rule : rules) {
+			long t = System.currentTimeMillis();
 			int found = jdbc.update(rule.getContentAsString(StandardCharsets.UTF_8), runId);
-			System.out.printf("  %-35s %d건%n", rule.getFilename(), found);
+			System.out.printf("  %-35s %6d건 %7dms%n", rule.getFilename(), found, System.currentTimeMillis() - t);
 		}
 
 		long durationMs = System.currentTimeMillis() - started;

@@ -26,6 +26,7 @@ class ValidatorTest {
 
 	@Autowired CsvLoader loader;
 	@Autowired Validator validator;
+	@Autowired Scorer scorer;
 	@Autowired JdbcTemplate jdbc;
 	@TempDir Path dir;
 	long runId;
@@ -103,6 +104,16 @@ class ValidatorTest {
 				WHERE run_id = ? AND rule_code = 'A1'""", String.class, runId);
 		assertEquals(planted.size(), found.size());
 		assertEquals(planted, new HashSet<>(found));
+	}
+
+	@Test
+	void 채점기는_시드42에서_모든_규칙이_전부_찾고_오탐_0이라고_낸다() {
+		// 위 테스트들로 시드 42의 정답을 이미 확인했다. 채점기가 같은 결론을 내는지 본다
+		scorer.score(42, runId).forEach((rule, s) -> {
+			assertEquals(s.planted(), s.caught(), rule + " 찾은 수");
+			assertEquals(0, s.falsePositives(), rule + " 오탐");
+		});
+		assertEquals(7, scorer.score(42, runId).size());
 	}
 
 	/** 정답지의 "계정|리소스|날짜" 묶음 */
