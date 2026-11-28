@@ -10,14 +10,17 @@ PW="Cb_$(openssl rand -hex 12)_X9"
 
 "$MYSQL" -u root -p <<SQL
 CREATE DATABASE IF NOT EXISTS cloudbill CHARACTER SET utf8mb4;
+CREATE DATABASE IF NOT EXISTS cloudbill_test CHARACTER SET utf8mb4;
 CREATE USER IF NOT EXISTS 'cloudbill'@'localhost' IDENTIFIED BY '$PW';
 ALTER USER 'cloudbill'@'localhost' IDENTIFIED BY '$PW';
 GRANT ALL PRIVILEGES ON cloudbill.* TO 'cloudbill'@'localhost';
+GRANT ALL PRIVILEGES ON cloudbill_test.* TO 'cloudbill'@'localhost';
 SQL
 
 # DB 작업이 성공했을 때만 여기까지 온다 (set -e)
 cat > .env <<EOF
 DB_URL=jdbc:mysql://localhost:3306/cloudbill?rewriteBatchedStatements=true
+DB_TEST_URL=jdbc:mysql://localhost:3306/cloudbill_test?rewriteBatchedStatements=true
 DB_USERNAME=cloudbill
 DB_PASSWORD=$PW
 EOF

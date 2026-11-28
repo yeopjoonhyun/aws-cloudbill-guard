@@ -26,6 +26,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트는 개발용 DB(cloudbill)가 아니라 테스트 전용 DB(cloudbill_test)를 쓴다. 테스트가 데이터를 지우고 다시 넣기 때문
+	systemProperty 'spring.datasource.url',
+			System.getenv('DB_TEST_URL') ?: 'jdbc:mysql://localhost:3306/cloudbill_test?rewriteBatchedStatements=true'
 }
 
 // 가짜 데이터 생성 (DB 필요 없음): ./gradlew fakeData  또는  ./gradlew fakeData --args="--seed 7"

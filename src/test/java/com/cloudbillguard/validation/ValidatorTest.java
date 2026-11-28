@@ -78,6 +78,19 @@ class ValidatorTest {
 		assertEquals(planted("UNTAGGED"), found("R4"));
 	}
 
+	@Test
+	void R5는_빠지거나_덜_들어간_크레딧만_찾는다() {
+		// 정답지 note와 규칙 detail 모두 서비스 이름으로 시작한다 (예: "AmazonS3 크레딧 누락")
+		Set<String> planted = new HashSet<>(jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', usage_date, '|', SUBSTRING_INDEX(note, ' ', 1)) FROM planted_error
+				WHERE seed = 42 AND error_type = 'CREDIT_ERROR'""", String.class));
+		List<String> found = jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', usage_date, '|', SUBSTRING_INDEX(detail, ' ', 1)) FROM validation_finding
+				WHERE run_id = ? AND rule_code = 'R5'""", String.class, runId);
+		assertEquals(planted.size(), found.size());
+		assertEquals(planted, new HashSet<>(found));
+	}
+
 	/** 정답지의 "계정|리소스|날짜" 묶음 */
 	private Set<String> planted(String errorType) {
 		return new HashSet<>(jdbc.queryForList("""
