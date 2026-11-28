@@ -91,6 +91,20 @@ class ValidatorTest {
 		assertEquals(planted, new HashSet<>(found));
 	}
 
+	@Test
+	void A1은_시드42의_급증_3건을_첫날에_찾는다() {
+		// 정답지 note와 규칙 detail 모두 서비스 이름으로 시작한다 (예: "AmazonS3 3일간 x6")
+		// 이상 탐지는 다른 시드에서 오탐이 나올 수 있다 (시드 41~60 기준 20개 시드에 16건). 시드 42는 오탐 0건이다
+		Set<String> planted = new HashSet<>(jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', usage_date, '|', SUBSTRING_INDEX(note, ' ', 1)) FROM planted_error
+				WHERE seed = 42 AND error_type = 'SPIKE'""", String.class));
+		List<String> found = jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', usage_date, '|', SUBSTRING_INDEX(detail, ' ', 1)) FROM validation_finding
+				WHERE run_id = ? AND rule_code = 'A1'""", String.class, runId);
+		assertEquals(planted.size(), found.size());
+		assertEquals(planted, new HashSet<>(found));
+	}
+
 	/** 정답지의 "계정|리소스|날짜" 묶음 */
 	private Set<String> planted(String errorType) {
 		return new HashSet<>(jdbc.queryForList("""
