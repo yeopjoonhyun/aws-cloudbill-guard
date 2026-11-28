@@ -9,7 +9,10 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +56,32 @@ class ValidatorTest {
 				}, runId);
 		planted.replaceAll((k, v) -> v.stripTrailingZeros());
 		assertEquals(planted, found); // 놓친 것도, 잘못 걸어낸 것도 없어야 같다
+	}
+
+	@Test
+	void R1은_심어_둔_중복만_찾는다() {
+		assertEquals(planted("DUPLICATE"), found("R1"));
+	}
+
+	@Test
+	void R2는_심어_둔_누락_일자만_찾는다() {
+		assertEquals(planted("MISSING_DAY"), found("R2"));
+	}
+
+	/** 정답지의 "계정|리소스|날짜" 묶음 */
+	private Set<String> planted(String errorType) {
+		return new HashSet<>(jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', resource_id, '|', usage_date) FROM planted_error
+				WHERE seed = 42 AND error_type = ?""", String.class, errorType));
+	}
+
+	/** 규칙이 찾은 "계정|리소스|날짜" 묶음. 같은 묶음을 두 번 걸어내면 개수가 달라져서 들킨다 */
+	private Set<String> found(String rule) {
+		List<String> keys = jdbc.queryForList("""
+				SELECT CONCAT(account_id, '|', resource_id, '|', usage_date) FROM validation_finding
+				WHERE run_id = ? AND rule_code = ?""", String.class, runId, rule);
+		assertEquals(keys.size(), new HashSet<>(keys).size(), rule + "가 같은 문제를 두 번 걸어냈다");
+		return new HashSet<>(keys);
 	}
 
 	@Test
