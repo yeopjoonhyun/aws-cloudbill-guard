@@ -68,6 +68,16 @@ class ValidatorTest {
 		assertEquals(planted("MISSING_DAY"), found("R2"));
 	}
 
+	@Test
+	void R3은_심어_둔_단가_오류만_찾고_월중_단가_변경은_정상으로_본다() {
+		assertEquals(planted("RATE_MISMATCH"), found("R3"));
+	}
+
+	@Test
+	void R4는_태그를_지운_리소스만_찾는다() {
+		assertEquals(planted("UNTAGGED"), found("R4"));
+	}
+
 	/** 정답지의 "계정|리소스|날짜" 묶음 */
 	private Set<String> planted(String errorType) {
 		return new HashSet<>(jdbc.queryForList("""
