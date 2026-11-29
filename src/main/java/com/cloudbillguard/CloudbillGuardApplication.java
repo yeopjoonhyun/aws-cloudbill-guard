@@ -46,7 +46,7 @@ public class CloudbillGuardApplication {
 					report.write(YearMonth.parse(option(a, "--month", latestMonth(jdbc))), Path.of(option(a, "--out", "data/reports")));
 				}
 				case "ai-summary" -> ai.run(YearMonth.parse(option(a, "--month", latestMonth(jdbc))),
-						a.contains("--dry-run"), Path.of(option(a, "--out", "data/reports")));
+						option(a, "--model", AiSummary.DEFAULT_MODEL), a.contains("--dry-run"), Path.of(option(a, "--out", "data/reports")));
 				case "score" -> {
 					String[] seeds = option(a, "--seeds", "41-60").split("-"); // "41-60" 또는 "42"
 					scorer.run(Long.parseLong(seeds[0]), Long.parseLong(seeds[seeds.length - 1]),

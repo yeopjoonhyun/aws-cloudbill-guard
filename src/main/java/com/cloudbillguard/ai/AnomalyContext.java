@@ -30,14 +30,22 @@ public class AnomalyContext {
 		this.jdbc = jdbc;
 	}
 
-	public Context build(YearMonth month) {
+	/** maxFindings: 금액 영향이 큰 순서로 이만큼만 보낸다 (요청 크기 = 비용 상한) */
+	public Context build(YearMonth month, int maxFindings) {
 		Long runId = jdbc.queryForObject("SELECT MAX(id) FROM validation_run", Long.class);
 		if (runId == null) throw new IllegalStateException("검증 실행 기록이 없습니다. 먼저 validate를 실행하세요");
-		List<Map<String, Object>> rows = jdbc.queryForList("""
+		Integer total = jdbc.queryForObject("""
+				SELECT COUNT(*) FROM validation_finding
+				WHERE run_id = ? AND rule_code = 'A1' AND usage_date >= ? AND usage_date < ?""",
+				Integer.class, runId, month.atDay(1), month.plusMonths(1).atDay(1));
+		List<Map<String, Object>> rows = new ArrayList<>(jdbc.queryForList("""
 				SELECT account_id, usage_date, SUBSTRING_INDEX(detail, ' ', 1) AS service
 				FROM validation_finding
 				WHERE run_id = ? AND rule_code = 'A1' AND usage_date >= ? AND usage_date < ?
-				ORDER BY usage_date, account_id""", runId, month.atDay(1), month.plusMonths(1).atDay(1));
+				ORDER BY amount_impact DESC, usage_date, account_id
+				LIMIT ?""", runId, month.atDay(1), month.plusMonths(1).atDay(1), maxFindings));
+		rows.sort(Comparator.comparing((Map<String, Object> r) -> r.get("usage_date").toString())
+				.thenComparing(r -> (String) r.get("account_id")));
 
 		// 가명은 계정 번호 순서대로 붙인다 (같은 데이터면 같은 가명)
 		Map<String, String> alias = new TreeMap<>();
@@ -46,7 +54,9 @@ public class AnomalyContext {
 		for (String acc : alias.keySet()) alias.put(acc, "고객-" + n++);
 
 		List<Finding> findings = new ArrayList<>();
-		StringBuilder prompt = new StringBuilder("## ").append(month).append(" 비용 급증 ").append(rows.size()).append("건\n");
+		StringBuilder prompt = new StringBuilder("## ").append(month).append(" 비용 급증 ").append(rows.size()).append("건");
+		if (total > rows.size()) prompt.append(" (전체 ").append(total).append("건 중 증가액이 큰 순서)");
+		prompt.append('\n');
 		for (int i = 0; i < rows.size(); i++) {
 			Map<String, Object> r = rows.get(i);
 			String account = (String) r.get("account_id"), service = (String) r.get("service");

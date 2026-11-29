@@ -148,7 +148,7 @@ class ValidatorTest {
 
 	@Test
 	void AI에_보낼_내용에는_실제_계정_번호와_리소스_ID가_없다() {
-		AnomalyContext.Context ctx = anomalyContext.build(YearMonth.of(2026, 11));
+		AnomalyContext.Context ctx = anomalyContext.build(YearMonth.of(2026, 11), 10);
 		assertEquals(3, ctx.findings().size()); // 시드 42의 11월 급증 3건
 		assertTrue(!ctx.prompt().matches("(?s).*\\d{12}.*"), "12자리 계정 번호");
 		assertTrue(!ctx.prompt().contains("arn:") && !ctx.prompt().contains("i-0"), "리소스 ID");
@@ -161,6 +161,15 @@ class ValidatorTest {
 					BigDecimal.class, runId, f.accountId(), f.date());
 			assertEquals(0, impact.setScale(2, java.math.RoundingMode.HALF_UP).compareTo(f.facts().get("증가액")), f.ref());
 		}
+	}
+
+	@Test
+	void AI에는_증가액이_큰_급증부터_정해진_건수만_보낸다() {
+		AnomalyContext.Context ctx = anomalyContext.build(YearMonth.of(2026, 11), 2);
+		assertEquals(2, ctx.findings().size());
+		assertTrue(ctx.prompt().contains("(전체 3건 중 증가액이 큰 순서)"));
+		// 시드 42의 11월 급증 증가액은 72.79, 7.91, 4.92 → 4.92(S3 11-06)가 빠져야 한다
+		assertTrue(ctx.findings().stream().noneMatch(f -> f.date().toString().equals("2026-11-06")));
 	}
 
 	@Test

@@ -2,11 +2,11 @@ package com.cloudbillguard.ai;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
-import com.anthropic.core.JsonValue;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessage;
 import com.anthropic.models.messages.StructuredMessageCreateParams;
+import com.anthropic.models.messages.ThinkingConfigDisabled;
 import com.cloudbillguard.ai.AnomalyContext.Context;
 import com.cloudbillguard.ai.AnomalyContext.Finding;
 import com.cloudbillguard.ai.ClaimVerifier.AiItem;
@@ -24,11 +24,15 @@ import org.springframework.stereotype.Component;
  * 비용 급증마다 Claude에게 원인 후보와 확인할 항목을 묻고, 응답을 SQL 값과 대조한 뒤 리포트로 쓴다.
  * 실행: ./gradlew bootRun --args="ai-summary --month 2026-11"            (ANTHROPIC_API_KEY 필요, 요금 발생)
  *       ./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  (호출하지 않고 보낼 내용만 출력)
+ *       --model claude-sonnet-5-5 처럼 모델을 바꿔 통과율을 비교할 수 있다
+ * 비용을 최소로 하려고: 가장 싼 Haiku 5.5, 생각하기(thinking) 끔, 출력 4,000토큰 상한, 급증 최대 10건 (docs/cost.md)
  */
 @Component
 public class AiSummary {
 
-	static final String MODEL = "claude-opus-5-5";
+	public static final String DEFAULT_MODEL = "claude-haiku-5-5";
+	static final long MAX_OUTPUT_TOKENS = 4000; // 한 번 호출로 나갈 수 있는 출력 요금의 상한
+	static final int MAX_FINDINGS = 10;        // 데이터가 커져도 요청이 커지지 않게 금액이 큰 급증만
 
 	static final String SYSTEM = """
 			당신은 클라우드 청구 데이터를 검토하는 빌링 분석가입니다. 사용자가 보내는 비용 급증 항목마다 원인 후보와 사람이 확인할 항목을 정리합니다.
@@ -45,8 +49,8 @@ public class AiSummary {
 		this.context = context;
 	}
 
-	public void run(YearMonth month, boolean dryRun, Path outDir) throws IOException {
-		Context ctx = context.build(month);
+	public void run(YearMonth month, String model, boolean dryRun, Path outDir) throws IOException {
+		Context ctx = context.build(month, MAX_FINDINGS);
 		if (ctx.findings().isEmpty()) {
 			System.out.println(month + "에는 비용 급증이 없습니다.");
 			return;
@@ -58,23 +62,22 @@ public class AiSummary {
 		if (System.getenv("ANTHROPIC_API_KEY") == null) {
 			throw new IllegalStateException("ANTHROPIC_API_KEY 환경변수가 없습니다. --dry-run으로 보낼 내용만 확인할 수 있습니다");
 		}
-		AiReport report = ask(ctx.prompt());
+		AiReport report = ask(model, ctx.prompt());
 		Result result = ClaimVerifier.verify(ctx.findings(), report);
 		Files.createDirectories(outDir);
 		Path file = outDir.resolve("ai-summary-" + month + ".md");
-		Files.writeString(file, markdown(month, result), StandardCharsets.UTF_8);
+		Files.writeString(file, markdown(month, model, result), StandardCharsets.UTF_8);
 		System.out.printf("AI 요약 작성: %s (항목 통과 %d/%d, 숫자·이름 대조 %d/%d)%n",
 				file, result.passedItems(), result.items().size(), result.claimsOk(), result.claims());
 	}
 
-	private AiReport ask(String prompt) {
+	private AiReport ask(String model, String prompt) {
 		AnthropicClient client = AnthropicOkHttpClient.fromEnv();
 		StructuredMessageCreateParams<AiReport> params = MessageCreateParams.builder()
-				.model(MODEL)
-				.maxTokens(16000L)
-				// 안전 분류기가 거절하면 서버가 다른 모델로 다시 시도한다 (server-side fallback)
-				.putAdditionalHeader("anthropic-beta", "server-side-fallback-2026-07-01")
-				.putAdditionalBodyProperty("fallbacks", JsonValue.from("default"))
+				.model(model)
+				.maxTokens(MAX_OUTPUT_TOKENS)
+				// 생각하는 데 쓰는 토큰도 출력 요금이다. 정해진 형식을 채우는 일이라 끄고, 통과율이 떨어지면 다시 켠다
+				.thinking(ThinkingConfigDisabled.builder().build())
 				.system(SYSTEM)
 				.addUserMessage(prompt)
 				.outputConfig(AiReport.class) // 응답이 AiReport 모양을 따르게 한다 (structured outputs)
@@ -91,9 +94,9 @@ public class AiSummary {
 				.orElseThrow(() -> new IllegalStateException("응답에 본문이 없습니다"));
 	}
 
-	static String markdown(YearMonth month, Result r) {
+	static String markdown(YearMonth month, String model, Result r) {
 		StringBuilder md = new StringBuilder("# ").append(month).append(" 비용 급증 AI 요약\n\n");
-		md.append("모델 `").append(MODEL).append("`의 응답을 데이터베이스 값과 대조했습니다. ")
+		md.append("모델 `").append(model).append("`의 응답을 데이터베이스 값과 대조했습니다. ")
 				.append("**항목 통과 ").append(r.passedItems()).append("/").append(r.items().size())
 				.append(", 숫자·이름 대조 ").append(r.claimsOk()).append("/").append(r.claims()).append("**\n\n");
 		md.append("고객 가명은 이 리포트에서만 실제 계정과 함께 보입니다. AI에는 가명만 보냈습니다.\n");

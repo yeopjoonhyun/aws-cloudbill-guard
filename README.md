@@ -63,7 +63,7 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 
 ## AI 요약과 SQL 대조 검증
 
-비용 급증(A1)마다 Claude(`claude-opus-5-5`)에게 원인 후보와 확인할 항목을 묻고, **응답을 믿지 않고 데이터베이스 값과 하나씩 대조**합니다. 청구 오류 규칙(R0~R5)은 원인이 규칙 자체라 AI에 보내지 않습니다.
+비용 급증(A1)마다 Claude(`claude-haiku-5-5`, 비용을 줄이려고 가장 싼 모델에 생각하기를 끄고 사용)에게 원인 후보와 확인할 항목을 묻고, **응답을 믿지 않고 데이터베이스 값과 하나씩 대조**합니다. 청구 오류 규칙(R0~R5)은 원인이 규칙 자체라 AI에 보내지 않습니다.
 
 - **보내는 것**: 급증마다 그날 비용, 직전 7일 평균, 증가액, 리소스 수, 앞뒤 10일 일별 비용. 계정은 `고객-1` 같은 가명으로 바꾸고, 계정 번호가 들어 있는 리소스 ID는 보내지 않습니다 (`--dry-run`으로 보낼 내용을 그대로 확인할 수 있습니다)
 - **응답 형식**: 구조화 출력(structured outputs)으로 JSON 모양을 강제합니다. 근거로 쓴 숫자는 받은 이름과 값 그대로 `evidence`에 적게 하고, 문장 안에는 숫자를 쓰지 않게 합니다. 그래야 AI가 말한 숫자를 빠짐없이 기계적으로 대조할 수 있습니다
@@ -114,7 +114,7 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="validate"                        # 검증 규칙 7개 실행
 ./gradlew bootRun --args="report --month 2026-11"          # 월별 리포트 (data/reports/)
 ./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  # AI에 보낼 내용 확인 (호출 안 함)
-./gradlew bootRun --args="ai-summary --month 2026-11"      # AI 요약 + 검증 (ANTHROPIC_API_KEY 필요, 요금 발생)
+./gradlew bootRun --args="ai-summary --month 2026-11"      # AI 요약 + 검증 (ANTHROPIC_API_KEY 필요, 1회 약 0.001달러)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
 ./gradlew test                                             # 테스트 28개 (테스트 전용 DB cloudbill_test 사용)
@@ -136,7 +136,7 @@ docs/                          # 기획, 결정 기록, 측정, 그림
 
 ## 비용
 
-지금까지 든 비용은 **0달러**입니다. 이 프로젝트는 아직 AWS 리소스를 만들지 않았고(시드니 리전 조회로 확인), Claude API도 호출하지 않았습니다. 4주차에 EC2(`t4g.small`)와 RDS(`db.t4g.micro`)를 4일 켜 두면 시드니 온디맨드 단가 기준 **약 5.4달러**로 추산합니다. 삭제를 잊고 한 달 켜 두면 약 41달러입니다. NAT Gateway는 쓰지 않습니다. Claude 요약은 1회 약 0.03~0.09달러로 추산합니다. [단가 출처와 계산](docs/cost.md)
+지금까지 든 비용은 **0달러**입니다. 이 프로젝트는 아직 AWS 리소스를 만들지 않았고(시드니 리전 조회로 확인), Claude API도 호출하지 않았습니다. 4주차에 EC2(`t4g.small`)와 RDS(`db.t4g.micro`)를 4일 켜 두면 시드니 온디맨드 단가 기준 **약 5.4달러**로 추산합니다. 삭제를 잊고 한 달 켜 두면 약 41달러입니다. NAT Gateway는 쓰지 않습니다. Claude 요약은 가장 싼 모델(Haiku 5.5)로 1회 약 0.001달러로 추산합니다. [단가 출처와 계산](docs/cost.md)
 
 ## 설계에서 내린 결정
 
