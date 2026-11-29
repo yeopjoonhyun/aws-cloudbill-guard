@@ -1,5 +1,7 @@
 # AWS CloudBill Guard
 
+[![CI](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml)
+
 CUR 2.0 형식의 **가짜 청구 데이터**를 MySQL에 적재하고, **SQL 검증 규칙 7개**로 정산 오류와 비용 급증을 찾습니다. 생성기가 데이터에 오류를 심고 **정답지**를 함께 남깁니다. 규칙이 찾은 것을 정답지와 대조해 탐지율과 오탐 수를 숫자로 잽니다.
 
 > 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AWS 배포와 알림은 [예정](#진행-단계)입니다.
@@ -101,7 +103,8 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률, 발견 사항을 성격별로) ([샘플](docs/sample-report-2026-11.md))
 - [x] AI 요약과 검증 (입력 가명 처리, 근거 숫자·날짜 대조, 원본 저장 후 재검증), 실제 호출 3회와 AI가 틀린 사례 기록 ([사례](docs/ai-failure-case.md))
 - [ ] SNS 알림
-- [ ] Docker, EC2·RDS 배포, GitHub Actions, CloudWatch
+- [x] GitHub Actions CI: 푸시마다 테스트 34개(탐지율 회귀 검사 포함), 비밀값 검사(gitleaks), Docker 이미지 빌드
+- [ ] EC2·RDS 배포, 배포 자동화, CloudWatch
 
 실제 AWS CUR 파일의 적재와 형식 대조는 보류했습니다. 일정과 진행 기록은 [일정표](docs/timeline.md)에 있습니다.
 
@@ -124,7 +127,7 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="ai-summary --month 2026-11 --from data/reports/ai-raw-2026-11.json"  # 저장한 응답 다시 검증 (호출 없음)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
-./gradlew test                                             # 테스트 33개 (테스트 전용 DB cloudbill_test 사용)
+./gradlew test                                             # 테스트 34개 (테스트 전용 DB cloudbill_test 사용, 탐지율 회귀 검사 포함)
 ```
 
 ## 폴더 구조
