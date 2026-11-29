@@ -18,7 +18,11 @@ GRANT ALL PRIVILEGES ON cloudbill_test.* TO 'cloudbill'@'localhost';
 SQL
 
 # DB 작업이 성공했을 때만 여기까지 온다 (set -e)
-cat > .env <<EOF
+# .env에 이미 있는 다른 값(ANTHROPIC_API_KEY 등)은 남기고 DB_로 시작하는 줄만 새로 쓴다
+touch .env
+grep -v '^DB_' .env > .env.tmp || true
+mv .env.tmp .env
+cat >> .env <<EOF
 DB_URL=jdbc:mysql://localhost:3306/cloudbill?rewriteBatchedStatements=true
 DB_TEST_URL=jdbc:mysql://localhost:3306/cloudbill_test?rewriteBatchedStatements=true
 DB_USERNAME=cloudbill

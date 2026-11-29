@@ -9,11 +9,15 @@ import com.cloudbillguard.ai.ClaimVerifier.AiReport;
 import com.cloudbillguard.ai.ClaimVerifier.Evidence;
 import com.cloudbillguard.ai.ClaimVerifier.Result;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** DB와 API 없이 도는 테스트. 일부러 틀린 AI 응답을 만들어 검증기가 잡아내는지 본다. */
 class ClaimVerifierTest {
@@ -79,6 +83,39 @@ class ClaimVerifierTest {
 		AiItem s3 = new AiItem("F2", "고객-1", "AmazonS3", "2026-11-06", "S3 저장 용량이 늘었습니다.", List.of("EC2 백업이 S3로 들어왔을 가능성"),
 				List.of(), List.of(new Evidence("증가액", 4.92)));
 		assertEquals(1, ClaimVerifier.verify(List.of(F2), new AiReport(List.of(s3))).passedItems());
+	}
+
+	@Test
+	void 문장_속_날짜는_보낸_날짜면_통과한다() {
+		// 첫 실제 호출에서 Haiku가 쓴 문장 그대로
+		AiItem dated = new AiItem("F1", "고객-2", "AmazonCloudFront", "2026-11-05", "요약", List.of(),
+				List.of("11월 5일 전후로 배포나 캐시 설정 변경 이력이 있는지 확인한다"), List.of(new Evidence("증가액", 72.79)));
+		Result r = ClaimVerifier.verify(List.of(F1), new AiReport(List.of(dated)));
+		assertEquals(1, r.passedItems());
+		assertEquals(5, r.claimsOk()); // 고객·서비스·날짜 + 근거 1개 + 문장 속 날짜 1개
+	}
+
+	@Test
+	void 문장_속_날짜가_보낸_적_없는_날이면_불통과다() {
+		AiItem wrongDay = new AiItem("F1", "고객-2", "AmazonCloudFront", "2026-11-05", "요약", List.of(),
+				List.of("11월 20일에 배포 이력이 있는지 확인한다"), List.of(new Evidence("증가액", 72.79)));
+		assertProblem(wrongDay, "받은 적 없는 날짜: \"11월 20일\" in \"11월 20일에 배포 이력이 있는지 확인한다\"");
+	}
+
+	@Test
+	void 저장한_응답을_다시_읽으면_내용이_같다(@TempDir Path dir) throws Exception {
+		// 처음에는 SDK 내부 변환기로 저장해서 "{ }"만 남았다. 다시 검증할 수 없게 되는 버그
+		AiReport original = new AiReport(List.of(good()));
+		Path file = dir.resolve("raw.json");
+		AiSummary.save(original, file);
+		assertEquals(original, AiSummary.load(file));
+	}
+
+	@Test
+	void 항목이_없는_응답_파일은_에러로_멈춘다(@TempDir Path dir) throws Exception {
+		Path file = dir.resolve("empty.json");
+		Files.writeString(file, "{ }");
+		assertThrows(IllegalStateException.class, () -> AiSummary.load(file));
 	}
 
 	@Test

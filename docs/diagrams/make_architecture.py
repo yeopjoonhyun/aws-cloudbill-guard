@@ -144,9 +144,9 @@ for i, (code, name, desc) in enumerate(rules):
 # 결과
 card(1069, 222, 372, 68, "list", "발견 사항", "validation_finding · 금액 영향 순")
 card(1069, 316, 372, 68, "target", "채점기 · score", "정답지와 대조 · 탐지율 · 오탐 · 처리 시간")
-text(1071, 418, "다음 단계", "micro", SUB)
+text(1071, 418, "리포트와 알림", "micro", SUB)
 card(1069, 428, 372, 62, "report", "월별 리포트", "계정·서비스별 합계 · 전월 대비", isize=34)
-card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "검증기 완성 · 실제 호출은 API 키 대기", planned=True, isize=34)
+card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "Haiku 5.5 · 숫자·이름·날짜를 DB와 대조", isize=34)
 card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "검증 결과 메일", planned=True, isize=34)
 
 # 화살표

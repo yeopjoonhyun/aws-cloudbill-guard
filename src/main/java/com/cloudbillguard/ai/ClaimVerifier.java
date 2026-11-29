@@ -55,7 +55,20 @@ public final class ClaimVerifier {
 	// 문장 속 숫자: 소수점이 있는 수, 또는 두 자리 이상 수 ("S3", "EC2", "7일"의 한 자리 숫자는 허용)
 	static final Pattern NUMBER_IN_TEXT = Pattern.compile("\\d+\\.\\d+|\\d{2,}");
 
+	// 문장 속 날짜: 2026-11-05 또는 11월 5일
+	static final Pattern DATE_IN_TEXT = Pattern.compile("(\\d{4}-\\d{2}-\\d{2})|(\\d{1,2})월\\s*(\\d{1,2})일");
+
 	private ClaimVerifier() {}
+
+	/** AI에게 보낸 날짜들 ("MM-DD"): 급증 날짜와 "YYYY-MM-DD 비용" 이름에 들어 있는 날짜 */
+	private static Set<String> knownDays(Finding f) {
+		Set<String> days = new HashSet<>();
+		days.add(f.date().toString().substring(5));
+		for (String label : f.facts().keySet()) {
+			if (label.matches("\\d{4}-\\d{2}-\\d{2} 비용")) days.add(label.substring(5, 10));
+		}
+		return days;
+	}
 
 	public static Result verify(List<Finding> findings, AiReport report) {
 		Map<String, Finding> byRef = new LinkedHashMap<>();
@@ -97,8 +110,21 @@ public final class ClaimVerifier {
 			texts.add(item.summary());
 			if (item.causeCandidates() != null) texts.addAll(item.causeCandidates());
 			if (item.checks() != null) texts.addAll(item.checks());
+			// 문장 속 날짜는 막지 않고 대조한다: 보낸 날짜(급증 날짜, 일별 비용의 날짜) 중 하나여야 한다.
+			// 첫 실제 호출에서 AI가 맞는 날짜("11월 5일")를 문장에 써서 전부 불통과된 뒤 바꿨다 (docs/ai-failure-case.md)
+			Set<String> knownDays = knownDays(f);
 			for (String t : texts) {
-				Matcher m = NUMBER_IN_TEXT.matcher(t == null ? "" : t);
+				String rest = t == null ? "" : t;
+				Matcher d = DATE_IN_TEXT.matcher(rest);
+				while (d.find()) {
+					claims++;
+					String monthDay = d.group(1) != null
+							? d.group(1).substring(5) // 2026-11-05 → 11-05
+							: String.format("%02d-%02d", Integer.parseInt(d.group(2)), Integer.parseInt(d.group(3)));
+					if (knownDays.contains(monthDay)) ok++;
+					else problems.add("받은 적 없는 날짜: \"" + d.group() + "\" in \"" + t + "\"");
+				}
+				Matcher m = NUMBER_IN_TEXT.matcher(DATE_IN_TEXT.matcher(rest).replaceAll(""));
 				if (m.find()) problems.add("문장 안에 숫자가 있음 (근거와 대조할 수 없음): \"" + m.group() + "\" in \"" + t + "\"");
 			}
 			results.add(new ItemResult(item, f, problems, claims, ok));

@@ -2,6 +2,7 @@ package com.cloudbillguard.ai;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.StructuredMessage;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Component;
  * 실행: ./gradlew bootRun --args="ai-summary --month 2026-11"            (ANTHROPIC_API_KEY 필요, 요금 발생)
  *       ./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  (호출하지 않고 보낼 내용만 출력)
  *       --model claude-sonnet-5-5 처럼 모델을 바꿔 통과율을 비교할 수 있다
+ *       --from data/reports/ai-raw-2026-11.json  저장해 둔 응답을 API 호출 없이 다시 검증 (검증기를 고쳤을 때)
  * 비용을 최소로 하려고: 가장 싼 Haiku 5.5, 생각하기(thinking) 끔, 출력 4,000토큰 상한, 급증 최대 10건 (docs/cost.md)
  */
 @Component
@@ -49,7 +51,7 @@ public class AiSummary {
 		this.context = context;
 	}
 
-	public void run(YearMonth month, String model, boolean dryRun, Path outDir) throws IOException {
+	public void run(YearMonth month, String model, boolean dryRun, Path from, Path outDir) throws IOException {
 		Context ctx = context.build(month, MAX_FINDINGS);
 		if (ctx.findings().isEmpty()) {
 			System.out.println(month + "에는 비용 급증이 없습니다.");
@@ -59,16 +61,43 @@ public class AiSummary {
 			System.out.println("=== 시스템 지시 ===\n" + SYSTEM + "\n\n=== 보낼 내용 (API는 호출하지 않음) ===\n" + ctx.prompt());
 			return;
 		}
-		if (System.getenv("ANTHROPIC_API_KEY") == null) {
-			throw new IllegalStateException("ANTHROPIC_API_KEY 환경변수가 없습니다. --dry-run으로 보낼 내용만 확인할 수 있습니다");
-		}
-		AiReport report = ask(model, ctx.prompt());
-		Result result = ClaimVerifier.verify(ctx.findings(), report);
 		Files.createDirectories(outDir);
-		Path file = outDir.resolve("ai-summary-" + month + ".md");
+		AiReport report;
+		String suffix = "";
+		if (from != null) {
+			report = load(from);
+			suffix = "-reverified"; // 원래 리포트를 덮어쓰지 않는다
+			System.out.println("저장된 응답을 다시 검증합니다 (API 호출 없음): " + from);
+		} else {
+			if (System.getenv("ANTHROPIC_API_KEY") == null) {
+				throw new IllegalStateException("ANTHROPIC_API_KEY 환경변수가 없습니다. --dry-run으로 보낼 내용만 확인할 수 있습니다");
+			}
+			report = ask(model, ctx.prompt());
+			// 원본 응답을 남겨 둔다. 검증기를 고쳐도 돈을 다시 쓰지 않고 같은 응답으로 재검증할 수 있다
+			Path raw = outDir.resolve("ai-raw-" + month + ".json");
+			save(report, raw);
+			System.out.println("원본 응답 저장: " + raw);
+		}
+		Result result = ClaimVerifier.verify(ctx.findings(), report);
+		Path file = outDir.resolve("ai-summary-" + month + suffix + ".md");
 		Files.writeString(file, markdown(month, model, result), StandardCharsets.UTF_8);
 		System.out.printf("AI 요약 작성: %s (항목 통과 %d/%d, 숫자·이름 대조 %d/%d)%n",
 				file, result.passedItems(), result.items().size(), result.claimsOk(), result.claims());
+	}
+
+	// SDK 내부 JSON 변환기(ObjectMappers.jsonMapper)는 record를 읽지 못해 빈 객체 "{ }"로 저장됐다. 일반 ObjectMapper를 쓴다
+	private static final ObjectMapper JSON = new ObjectMapper();
+
+	static void save(AiReport report, Path file) throws IOException {
+		JSON.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), report);
+	}
+
+	static AiReport load(Path file) throws IOException {
+		AiReport report = JSON.readValue(file.toFile(), AiReport.class);
+		if (report.items() == null || report.items().isEmpty()) {
+			throw new IllegalStateException("저장된 응답에 항목이 없습니다: " + file);
+		}
+		return report;
 	}
 
 	private AiReport ask(String model, String prompt) {
