@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cloudbillguard.fakedata.FakeDataGenerator;
+import com.cloudbillguard.ai.AnomalyContext;
 import com.cloudbillguard.ingest.CsvLoader;
 import com.cloudbillguard.report.MonthlyReport;
 import java.math.BigDecimal;
@@ -30,6 +31,7 @@ class ValidatorTest {
 	@Autowired Validator validator;
 	@Autowired Scorer scorer;
 	@Autowired MonthlyReport report;
+	@Autowired AnomalyContext anomalyContext;
 	@Autowired JdbcTemplate jdbc;
 	@TempDir Path dir;
 	long runId;
@@ -142,6 +144,23 @@ class ValidatorTest {
 				SELECT COUNT(*) FROM validation_finding WHERE run_id = ? AND usage_date >= '2026-11-01' AND usage_date < '2026-12-01'""",
 				Long.class, runId);
 		assertTrue(md.contains("발견 사항 " + novemberFindings + "건"), "발견 사항 건수");
+	}
+
+	@Test
+	void AI에_보낼_내용에는_실제_계정_번호와_리소스_ID가_없다() {
+		AnomalyContext.Context ctx = anomalyContext.build(YearMonth.of(2026, 11));
+		assertEquals(3, ctx.findings().size()); // 시드 42의 11월 급증 3건
+		assertTrue(!ctx.prompt().matches("(?s).*\\d{12}.*"), "12자리 계정 번호");
+		assertTrue(!ctx.prompt().contains("arn:") && !ctx.prompt().contains("i-0"), "리소스 ID");
+		assertTrue(ctx.prompt().contains("고객-1"), "가명");
+		// 보낸 "증가액"은 A1 규칙이 기록한 금액 영향과 같아야 한다 (검증의 정답이 규칙과 어긋나면 안 된다)
+		for (AnomalyContext.Finding f : ctx.findings()) {
+			BigDecimal impact = jdbc.queryForObject("""
+					SELECT amount_impact FROM validation_finding
+					WHERE run_id = ? AND rule_code = 'A1' AND account_id = ? AND usage_date = ?""",
+					BigDecimal.class, runId, f.accountId(), f.date());
+			assertEquals(0, impact.setScale(2, java.math.RoundingMode.HALF_UP).compareTo(f.facts().get("증가액")), f.ref());
+		}
 	}
 
 	@Test

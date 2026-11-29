@@ -139,7 +139,7 @@
 <rect x="1082" y="516.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
 <svg x="1089.14" y="523.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
 <text x="1127" y="529.0" class="label" fill="#4a6079" text-anchor="start">AI 요약 + SQL 검증</text>
-<text x="1127" y="550.0" class="small" fill="#4a6079" text-anchor="start">AI가 말한 금액을 SQL로 다시 대조</text>
+<text x="1127" y="550.0" class="small" fill="#4a6079" text-anchor="start">검증기 완성 · 실제 호출은 API 키 대기</text>
 <rect x="1069" y="576" width="372" height="62" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
 <rect x="1389" y="586" width="40" height="22" rx="11" fill="#eef1f6"/>
 <text x="1409" y="602" class="micro" fill="#4a6079" text-anchor="middle">예정</text>

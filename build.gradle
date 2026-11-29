@@ -20,6 +20,7 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-jdbc'
 	runtimeOnly 'com.mysql:mysql-connector-j'
+	implementation 'com.anthropic:anthropic-java:3.3.0' // Claude API 공식 SDK (AI 요약)
 	testImplementation 'org.springframework.boot:spring-boot-starter-jdbc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }

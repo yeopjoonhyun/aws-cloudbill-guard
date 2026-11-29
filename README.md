@@ -2,7 +2,7 @@
 
 AWS 청구 데이터(CUR 2.0)를 MySQL에 적재하고, **SQL 검증 규칙 7개**로 정산 오류와 비용 급증을 찾습니다. 실제 청구 데이터는 양이 적어서, CUR와 같은 모양의 **가짜 데이터 생성기**가 오류를 심고 **정답지**를 함께 남깁니다. 규칙이 찾은 것을 정답지와 대조해 탐지율과 오탐 수를 숫자로 잽니다.
 
-> 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AWS 배포, AI 요약과 검증, 알림은 [예정](#진행-단계)입니다.
+> 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AI 요약은 검증기까지 만들었고 실제 Claude 호출은 아직 하지 않았습니다. AWS 배포와 알림은 [예정](#진행-단계)입니다.
 >
 > 결과물 예시: [11월 정산 리포트 (가짜 데이터)](docs/sample-report-2026-11.md)
 
@@ -61,6 +61,16 @@ R0~R5는 오류를 심은 방식을 알고 만든 규칙이라 탐지율 100%는
 
 R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커서, 한 표에 섞으면 진짜 청구 오류를 가립니다. [샘플 리포트](docs/sample-report-2026-11.md)
 
+## AI 요약과 SQL 대조 검증
+
+비용 급증(A1)마다 Claude(`claude-opus-5-5`)에게 원인 후보와 확인할 항목을 묻고, **응답을 믿지 않고 데이터베이스 값과 하나씩 대조**합니다. 청구 오류 규칙(R0~R5)은 원인이 규칙 자체라 AI에 보내지 않습니다.
+
+- **보내는 것**: 급증마다 그날 비용, 직전 7일 평균, 증가액, 리소스 수, 앞뒤 10일 일별 비용. 계정은 `고객-1` 같은 가명으로 바꾸고, 계정 번호가 들어 있는 리소스 ID는 보내지 않습니다 (`--dry-run`으로 보낼 내용을 그대로 확인할 수 있습니다)
+- **응답 형식**: 구조화 출력(structured outputs)으로 JSON 모양을 강제합니다. 근거로 쓴 숫자는 받은 이름과 값 그대로 `evidence`에 적게 하고, 문장 안에는 숫자를 쓰지 않게 합니다. 그래야 AI가 말한 숫자를 빠짐없이 기계적으로 대조할 수 있습니다
+- **검증**: 급증 번호·고객·서비스·날짜가 맞는지, 근거 숫자가 실제 값과 1센트 안에서 같은지, 받은 적 없는 숫자를 지어내지 않았는지, 문장에 숫자를 섞지 않았는지. 하나라도 틀린 항목은 요약에서 빼고 이유를 따로 적으며, 통과율을 기록합니다
+
+검증기는 일부러 틀리게 꾸민 AI 응답 8가지로 테스트했습니다 ([ClaimVerifierTest](src/test/java/com/cloudbillguard/ai/ClaimVerifierTest.java)). 실제 Claude 응답의 통과율과 AI가 틀린 사례는 API 키를 준비한 뒤 측정해 기록합니다.
+
 ## 기술 스택
 
 | 분류 | 사용 기술 |
@@ -69,6 +79,7 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 | DB | MySQL 8.4 |
 | 검증 규칙 | SQL (창 함수, CTE) |
 | 테스트 | JUnit 5, 테스트 전용 DB |
+| AI | Claude API (Anthropic Java SDK, structured outputs) |
 | 예정 | AWS (S3, EC2, RDS, CloudWatch, SNS), Docker, GitHub Actions |
 
 ## 진행 단계
@@ -81,7 +92,8 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] 검증 속도 개선 실험 (R2 17초 → 8초 채택, 인덱스는 측정 결과 손해라 미채택)
 - [x] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률, 발견 사항을 성격별로) ([샘플](docs/sample-report-2026-11.md))
 - [ ] 실제 CUR 파일 적재와 형식 대조
-- [ ] AI 요약과 SQL 대조 검증, AI가 틀린 사례 기록
+- [x] AI 응답 검증기 (근거 숫자 대조, 지어낸 숫자·문장 속 숫자 차단), AI에 보낼 입력 가명 처리
+- [ ] 실제 Claude 호출로 통과율 측정, AI가 틀린 사례 기록 (API 키 필요)
 - [ ] SNS 알림
 - [ ] Docker, EC2·RDS 배포, GitHub Actions, CloudWatch
 
@@ -101,9 +113,11 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="load-cur 경로/CUR.csv.gz"         # 실제 CUR 파일 적재
 ./gradlew bootRun --args="validate"                        # 검증 규칙 7개 실행
 ./gradlew bootRun --args="report --month 2026-11"          # 월별 리포트 (data/reports/)
+./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  # AI에 보낼 내용 확인 (호출 안 함)
+./gradlew bootRun --args="ai-summary --month 2026-11"      # AI 요약 + 검증 (ANTHROPIC_API_KEY 필요, 요금 발생)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
-./gradlew test                                             # 테스트 19개 (테스트 전용 DB cloudbill_test 사용)
+./gradlew test                                             # 테스트 28개 (테스트 전용 DB cloudbill_test 사용)
 ```
 
 ## 폴더 구조
@@ -113,6 +127,7 @@ src/main/java/.../fakedata/    # 가짜 CUR 데이터와 정답지 생성기
 src/main/java/.../ingest/      # CSV 적재기
 src/main/java/.../validation/  # 규칙 실행기(Validator), 채점기(Scorer)
 src/main/java/.../report/      # 월별 리포트
+src/main/java/.../ai/          # AI 입력(가명 처리), Claude 호출, 응답 검증기
 src/main/resources/rules/      # 검증 규칙 SQL 7개
 src/main/resources/schema.sql  # 테이블 정의 (앱 시작 시 생성)
 scripts/                       # 로컬 DB 준비 스크립트
