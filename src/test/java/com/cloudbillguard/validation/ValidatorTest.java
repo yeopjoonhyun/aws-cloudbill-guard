@@ -2,9 +2,11 @@ package com.cloudbillguard.validation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cloudbillguard.fakedata.FakeDataGenerator;
 import com.cloudbillguard.ingest.CsvLoader;
+import com.cloudbillguard.report.MonthlyReport;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.YearMonth;
@@ -27,6 +29,7 @@ class ValidatorTest {
 	@Autowired CsvLoader loader;
 	@Autowired Validator validator;
 	@Autowired Scorer scorer;
+	@Autowired MonthlyReport report;
 	@Autowired JdbcTemplate jdbc;
 	@TempDir Path dir;
 	long runId;
@@ -75,8 +78,19 @@ class ValidatorTest {
 	}
 
 	@Test
-	void R4는_태그를_지운_리소스만_찾는다() {
-		assertEquals(planted("UNTAGGED"), found("R4"));
+	void R4는_태그를_지운_리소스만_달별로_찾는다() {
+		// R4는 리소스 × 월 단위라 한 리소스가 여러 달 걸린다. 리소스 목록과 금액 합계로 확인한다
+		Set<String> plantedResources = new HashSet<>(jdbc.queryForList(
+				"SELECT CONCAT(account_id, '|', resource_id) FROM planted_error WHERE seed = 42 AND error_type = 'UNTAGGED'", String.class));
+		Set<String> foundResources = new HashSet<>(jdbc.queryForList(
+				"SELECT CONCAT(account_id, '|', resource_id) FROM validation_finding WHERE run_id = ? AND rule_code = 'R4'", String.class, runId));
+		assertEquals(plantedResources, foundResources);
+		BigDecimal untaggedCost = jdbc.queryForObject("""
+				SELECT SUM(line_item_unblended_cost) FROM billing_line_item
+				WHERE line_item_line_item_type = 'Usage' AND resource_tags IS NULL""", BigDecimal.class);
+		BigDecimal r4Total = jdbc.queryForObject(
+				"SELECT SUM(amount_impact) FROM validation_finding WHERE run_id = ? AND rule_code = 'R4'", BigDecimal.class, runId);
+		assertEquals(0, untaggedCost.compareTo(r4Total));
 	}
 
 	@Test
@@ -114,6 +128,27 @@ class ValidatorTest {
 			assertEquals(0, s.falsePositives(), rule + " 오탐");
 		});
 		assertEquals(7, scorer.score(42, runId).size());
+	}
+
+	@Test
+	void 월별_리포트의_순_청구액과_발견_사항_건수가_DB와_맞는다() {
+		String md = report.build(YearMonth.of(2026, 11));
+		BigDecimal net = jdbc.queryForObject(
+				"SELECT SUM(line_item_unblended_cost) FROM billing_line_item WHERE bill_billing_period_start_date = '2026-11-01'", BigDecimal.class);
+		assertTrue(md.contains("**" + MonthlyReport.money(net) + "**"), "순 청구액");
+		// 시드 42의 급증 3건은 모두 11월이다
+		assertTrue(md.contains("## 비용 급증 (3건)"), "급증 건수");
+		long novemberFindings = jdbc.queryForObject("""
+				SELECT COUNT(*) FROM validation_finding WHERE run_id = ? AND usage_date >= '2026-11-01' AND usage_date < '2026-12-01'""",
+				Long.class, runId);
+		assertTrue(md.contains("발견 사항 " + novemberFindings + "건"), "발견 사항 건수");
+	}
+
+	@Test
+	void 전월_대비_증감률() {
+		assertEquals("+10.0%", MonthlyReport.change(new BigDecimal("110"), new BigDecimal("100")));
+		assertEquals("-25.0%", MonthlyReport.change(new BigDecimal("75"), new BigDecimal("100")));
+		assertEquals("신규", MonthlyReport.change(new BigDecimal("5"), BigDecimal.ZERO));
 	}
 
 	/** 정답지의 "계정|리소스|날짜" 묶음 */

@@ -40,6 +40,16 @@ class CsvLoaderTest {
 	}
 
 	@Test
+	void 계정_수를_줄여_다시_넣으면_예전_계정의_명세서가_남지_않는다() throws Exception {
+		Map<String, Integer> errors = FakeDataGenerator.parseErrors(FakeDataGenerator.DEFAULT_ERRORS);
+		FakeDataGenerator.generate(42, 6, YearMonth.of(2026, 9), 3, errors, dir.resolve("six"));
+		loader.loadFake(dir.resolve("six"), 42);
+		FakeDataGenerator.generate(42, 5, YearMonth.of(2026, 9), 3, errors, dir.resolve("five"));
+		loader.loadFake(dir.resolve("five"), 42);
+		assertEquals(lines(dir.resolve("five").resolve("fake_invoice_seed42.csv")), count("SELECT COUNT(*) FROM invoice"));
+	}
+
+	@Test
 	void 따옴표로_감싼_칸_안의_쉼표는_나누지_않는다() {
 		assertEquals(List.of("a", "{\"k\":\"v\",\"x\":1}", ""), CsvLoader.parseLine("a,\"{\"\"k\"\":\"\"v\"\",\"\"x\"\":1}\","));
 	}

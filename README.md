@@ -2,7 +2,9 @@
 
 AWS 청구 데이터(CUR 2.0)를 MySQL에 적재하고, **SQL 검증 규칙 7개**로 정산 오류와 비용 급증을 찾습니다. 실제 청구 데이터는 양이 적어서, CUR와 같은 모양의 **가짜 데이터 생성기**가 오류를 심고 **정답지**를 함께 남깁니다. 규칙이 찾은 것을 정답지와 대조해 탐지율과 오탐 수를 숫자로 잽니다.
 
-> 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AWS 배포, 월별 리포트, AI 요약과 검증, 알림은 [예정](#진행-단계)입니다.
+> 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AWS 배포, AI 요약과 검증, 알림은 [예정](#진행-단계)입니다.
+>
+> 결과물 예시: [11월 정산 리포트 (가짜 데이터)](docs/sample-report-2026-11.md)
 
 ## 실측 결과
 
@@ -41,11 +43,23 @@ R0~R5는 오류를 심은 방식을 알고 만든 규칙이라 탐지율 100%는
 | [R1](src/main/resources/rules/R1_duplicate_charge.sql) | 중복 청구 | 계정·리소스·사용 유형·시각·사용량·금액이 모두 같은 내역 | 더 청구된 금액 |
 | [R2](src/main/resources/rules/R2_missing_day.sql) | 누락 일자 | 리소스별 청구를 시각 순으로 늘어놓고 하루 이상 빈 곳 | 빠진 금액 (추정) |
 | [R3](src/main/resources/rules/R3_rate_mismatch.sql) | 단가 불일치 | **그날 유효했던** 단가표 단가와 비교 | (청구 단가 - 단가표) × 사용량 |
-| [R4](src/main/resources/rules/R4_untagged_cost.sql) | 태그 없는 비용 | 프로젝트 태그가 없는 리소스의 비용 합계 | 배분할 수 없는 금액 |
+| [R4](src/main/resources/rules/R4_untagged_cost.sql) | 태그 없는 비용 | 프로젝트 태그가 없는 리소스의 비용을 리소스 × 월로 합계 | 배분할 수 없는 금액 |
 | [R5](src/main/resources/rules/R5_credit_mismatch.sql) | 크레딧·할인 반영 오류 | 계정·월·서비스별로 약정 할인율대로 계산한 크레딧과 실제 크레딧 비교 | 덜 들어간 할인액 |
 | [A1](src/main/resources/rules/A1_daily_spike.sql) | 비용 급증 | 계정·서비스별 하루 비용이 직전 7일 평균의 3배 이상(+0.5달러) 또는 2배 이상(+20달러) | 평균보다 늘어난 금액 |
 
 발견 사항은 `validation_finding`에 금액 영향과 함께 쌓이고, 실행마다 걸린 시간과 검사한 행 수가 `validation_run`에 남습니다.
+
+## 월별 리포트
+
+`report --month 2026-11` 명령이 그 달의 정산 리포트를 마크다운으로 만듭니다. 요약(사용 금액·크레딧·순 청구액·전월 대비), 고객 계정별 합계, 서비스별 사용 금액에 이어 발견 사항을 **성격별로 나눠** 금액 영향이 큰 순서로 보여 줍니다.
+
+| 구역 | 규칙 | 금액의 뜻 |
+| --- | --- | --- |
+| 청구 오류 의심 | R0, R1, R2, R3, R5 | 고객에게 더(+) 또는 덜(-) 청구된 돈 |
+| 비용 급증 | A1 | 평소보다 늘어난 돈. 원인 확인 필요 |
+| 배분할 수 없는 비용 | R4 | 틀린 돈이 아니라 주인을 모르는 돈 |
+
+R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커서, 한 표에 섞으면 진짜 청구 오류를 가립니다. [샘플 리포트](docs/sample-report-2026-11.md)
 
 ## 기술 스택
 
@@ -65,8 +79,8 @@ R0~R5는 오류를 심은 방식을 알고 만든 규칙이라 탐지율 100%는
 - [x] 검증 규칙 R0~R5, 이상 탐지 A1 (기준값은 시드 60개로 실험해 결정)
 - [x] `score` 명령으로 탐지율·처리 시간 측정, 107만 행까지 규모 확장 측정
 - [x] 검증 속도 개선 실험 (R2 17초 → 8초 채택, 인덱스는 측정 결과 손해라 미채택)
+- [x] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률, 발견 사항을 성격별로) ([샘플](docs/sample-report-2026-11.md))
 - [ ] 실제 CUR 파일 적재와 형식 대조
-- [ ] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률)
 - [ ] AI 요약과 SQL 대조 검증, AI가 틀린 사례 기록
 - [ ] SNS 알림
 - [ ] Docker, EC2·RDS 배포, GitHub Actions, CloudWatch
@@ -86,9 +100,10 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="load-fake --seed 42"             # 가짜 데이터 적재
 ./gradlew bootRun --args="load-cur 경로/CUR.csv.gz"         # 실제 CUR 파일 적재
 ./gradlew bootRun --args="validate"                        # 검증 규칙 7개 실행
+./gradlew bootRun --args="report --month 2026-11"          # 월별 리포트 (data/reports/)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
-./gradlew test                                             # 테스트 16개 (테스트 전용 DB cloudbill_test 사용)
+./gradlew test                                             # 테스트 19개 (테스트 전용 DB cloudbill_test 사용)
 ```
 
 ## 폴더 구조
@@ -97,6 +112,7 @@ set -a; source .env; set +a
 src/main/java/.../fakedata/    # 가짜 CUR 데이터와 정답지 생성기
 src/main/java/.../ingest/      # CSV 적재기
 src/main/java/.../validation/  # 규칙 실행기(Validator), 채점기(Scorer)
+src/main/java/.../report/      # 월별 리포트
 src/main/resources/rules/      # 검증 규칙 SQL 7개
 src/main/resources/schema.sql  # 테이블 정의 (앱 시작 시 생성)
 scripts/                       # 로컬 DB 준비 스크립트

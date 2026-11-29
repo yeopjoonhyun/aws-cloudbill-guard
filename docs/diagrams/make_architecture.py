@@ -145,7 +145,7 @@ for i, (code, name, desc) in enumerate(rules):
 card(1069, 222, 372, 68, "list", "발견 사항", "validation_finding · 금액 영향 순")
 card(1069, 316, 372, 68, "target", "채점기 · score", "정답지와 대조 · 탐지율 · 오탐 · 처리 시간")
 text(1071, 418, "다음 단계", "micro", SUB)
-card(1069, 428, 372, 62, "report", "월별 리포트", "계정·서비스별 합계 · 전월 대비", planned=True, isize=34)
+card(1069, 428, 372, 62, "report", "월별 리포트", "계정·서비스별 합계 · 전월 대비", isize=34)
 card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "AI가 말한 금액을 SQL로 다시 대조", planned=True, isize=34)
 card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "검증 결과 메일", planned=True, isize=34)
 

@@ -47,10 +47,13 @@ public class CsvLoader {
 						r.get("account_id"), blank(r.get("product_code")), new BigDecimal(r.get("discount_rate")),
 						date(r.get("valid_from")), date(r.get("valid_to"))});
 
-		insert("""
-				INSERT INTO invoice VALUES (?,?,?,?,?) AS new
-				ON DUPLICATE KEY UPDATE total_amount = new.total_amount, currency_code = new.currency_code""",
-				dir.resolve("fake_invoice_seed" + seed + ".csv"), r -> new Object[] {
+		// 명세서도 청구 내역처럼 같은 기간 것을 지우고 다시 넣는다. 덮어쓰기만 하면 계정 수를 줄여 다시 넣었을 때
+		// 예전 계정의 명세서가 남아 R0가 "명세서는 있는데 내역이 0원"으로 걸어낸다 (계정 500개 → 5개에서 발견)
+		Path invoiceFile = dir.resolve("fake_invoice_seed" + seed + ".csv");
+		for (String period : readCsv(invoiceFile).stream().map(r -> r.get("bill_billing_period_start_date")).distinct().toList()) {
+			jdbc.update("DELETE FROM invoice WHERE bill_billing_period_start_date = ?", date(period));
+		}
+		insert("INSERT INTO invoice VALUES (?,?,?,?,?)", invoiceFile, r -> new Object[] {
 						r.get("bill_invoice_id"), r.get("line_item_usage_account_id"),
 						date(r.get("bill_billing_period_start_date")), new BigDecimal(r.get("total_amount")), r.get("currency_code")});
 
