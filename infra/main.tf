@@ -1,7 +1,9 @@
 # 4-3 AWS 배포 자원: EC2 t4g.small(배치 실행) + RDS db.t4g.micro(MySQL). 시드니 리전.
 #   cd infra && terraform init && terraform plan     # 무엇이 생길지 미리 보기 (비용 0)
 #   terraform apply                                  # 실제 생성 (12/27)
-#   terraform destroy                                # 전부 삭제 (12/28)
+#   gh variable set AWS_DEPLOY_ROLE_ARN --body "$(terraform output -raw deploy_role_arn)"   # CI 배포 켜기
+#   gh variable set AWS_INSTANCE_ID --body "$(terraform output -raw instance_id)"
+#   terraform destroy                                # 전부 삭제 (12/28). 그 전에 gh variable delete로 두 변수를 지운다
 # 비용을 줄이려고 기본 VPC를 쓰고 NAT는 만들지 않는다. EC2는 퍼블릭 서브넷에 두되 들어오는 포트는 하나도 열지 않는다.
 # 접속은 SSH 키 대신 SSM Session Manager: aws ssm start-session --target <instance_id>
 # DB 비밀번호는 RDS가 만들어 Secrets Manager에 넣는다. 저장소에도 Terraform 상태 파일에도 남지 않는다.
@@ -146,16 +148,103 @@ resource "aws_instance" "app" {
     encrypted   = true
   }
 
-  user_data = <<-EOF
+  # 처음 켤 때 한 번 실행된다. 고치면 EC2를 새로 만든다 (user_data_replace_on_change)
+  user_data_replace_on_change = true
+  user_data                   = <<-EOF
     #!/bin/bash
-    dnf install -y docker mariadb105
+    set -e
+    dnf install -y docker git mariadb105
     systemctl enable --now docker
+
+    # 메모리 2GB에서 Gradle 빌드가 모자라지 않게 스왑 2GB
+    dd if=/dev/zero of=/swapfile bs=1M count=2048
+    chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+    echo '/swapfile swap swap defaults 0 0' >> /etc/fstab
+
+    # 배포: 지정한 커밋을 받아 이미지를 만든다. CI가 SSM으로 부른다: cloudbill-deploy <커밋>
+    cat > /usr/local/bin/cloudbill-deploy <<'SH'
+    #!/bin/bash
+    set -euo pipefail
+    [ -d /opt/app ] || git clone -q ${local.repo_url} /opt/app
+    cd /opt/app
+    git fetch -q origin && git checkout -q --force "$1"
+    docker build -q -t cloudbill-guard:latest -t "cloudbill-guard:$1" .
+    docker image prune -f > /dev/null
+    echo "deployed $1"
+    SH
+
+    # 실행: 비밀번호는 실행할 때마다 Secrets Manager에서 꺼낸다. 예: cloudbill validate
+    cat > /usr/local/bin/cloudbill <<'SH'
+    #!/bin/bash
+    set -euo pipefail
+    export DB_PASSWORD=$(aws secretsmanager get-secret-value --region ap-southeast-2 \
+      --secret-id '${aws_db_instance.db.master_user_secret[0].secret_arn}' --query SecretString --output text \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
+    exec docker run --rm -e DB_PASSWORD -e DB_USERNAME=cloudbill \
+      -e DB_URL='jdbc:mysql://${aws_db_instance.db.address}:3306/cloudbill?rewriteBatchedStatements=true' \
+      cloudbill-guard:latest "$@"
+    SH
+    chmod 755 /usr/local/bin/cloudbill-deploy /usr/local/bin/cloudbill
   EOF
 
   tags = { Name = "cloudbill-app" }
 }
 
+# ---------- GitHub Actions 배포 역할 (OIDC: 저장된 키 없이 main 브랜치만 빌려 쓴다) ----------
+locals {
+  repo     = "yeopjoonhyun/aws-cloudbill-guard"
+  repo_url = "https://github.com/${local.repo}.git"
+}
+
+# 계정에 이미 있는 GitHub OIDC 연결을 읽어 온다 (계정당 하나라 새로 만들지 않는다)
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+resource "aws_iam_role" "deploy" {
+  name = "cloudbill-deploy"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = data.aws_iam_openid_connect_provider.github.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = {
+          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+          "token.actions.githubusercontent.com:sub" = "repo:${local.repo}:ref:refs/heads/main"
+        }
+      }
+    }]
+  })
+}
+
+# 이 EC2 하나에 셸 명령 보내기 + 결과 읽기만 허용
+resource "aws_iam_role_policy" "deploy" {
+  name = "send-deploy-command"
+  role = aws_iam_role.deploy.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "ssm:SendCommand"
+        Resource = [
+          aws_instance.app.arn,
+          "arn:aws:ssm:ap-southeast-2::document/AWS-RunShellScript",
+        ]
+      },
+      { Effect = "Allow", Action = "ssm:GetCommandInvocation", Resource = "*" },
+    ]
+  })
+}
+
 # ---------- 출력 ----------
+output "deploy_role_arn" {
+  description = "GitHub 저장소 변수 AWS_DEPLOY_ROLE_ARN에 넣는다"
+  value       = aws_iam_role.deploy.arn
+}
+
 output "instance_id" {
   value = aws_instance.app.id
 }

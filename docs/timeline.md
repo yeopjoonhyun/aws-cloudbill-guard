@@ -41,7 +41,7 @@
 | 날짜 | 할 일 | AWS 요금 | 상태 |
 |---|---|---|---|
 | 12/22 (화) | 아키텍처 그림에 KServe·Argo CD·LLM 반영, 4-3 Terraform 작성 (`infra/main.tf`) | 없음 | ✅ 12/21에 앞당겨 끝냄. `terraform plan` 9개 생성 · 오류 0 |
-| 12/23 (수) | 4-2 배포 단계(테스트 통과 시 배포) 작성 (`terraform plan`은 12/21에 확인) | 없음 | ⬜ |
+| 12/23 (수) | 4-2 배포 단계(테스트 통과 시 배포) 작성 (`terraform plan`은 12/21에 확인) | 없음 | ✅ 12/21에 앞당겨 끝냄. CI `deploy` 작업 + `scripts/deploy.sh`, 저장소 변수가 없어 지금은 건너뜀 |
 | 12/24 ~ 12/26 | 여유. 직접 확인 안 한 실습 4개(`llm-trace.sh sql`, `sql-both`, 자동 복구, `llm-ab.sh compare`) | 없음 | ⬜ |
 | 12/27 (일) | 4-3 EC2(`t4g.small`) + RDS(`db.t4g.micro`) 생성·배포, 4-4 CloudWatch 경보(SNS 이메일, 3-4 포함) | 시작 | ⬜ |
 | 12/28 (월) | 4-6 시연 영상, 4-5 README 최종 수치, **리소스 삭제와 0개 확인** | 종료 | ⬜ |
