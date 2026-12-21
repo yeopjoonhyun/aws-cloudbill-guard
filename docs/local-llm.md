@@ -250,7 +250,7 @@ AI 실측 이력은 ba7d5eb(0.5B) → b3f326d(1.5B) → f28d160(0.5B)이다. Arg
 
 ## Phase 3-1 · Prometheus 수집과 Grafana
 
-AI가 0.5B 두 복제본에 --metrics를 GitOps로 반영했다. 신규 환경은 0.5B 상태에서 ./scripts/llm-gitops.sh metrics 실행 후 kubectl --context colima-cloudbill -n cloudbill-lab apply -k llmops/monitoring 으로 수집 서비스, ServiceMonitor와 대시보드를 설치한다. 모니터링 리소스는 별도 수동 적용이다. 설정 반영에 1분 이상 걸릴 수 있다.
+AI가 0.5B 두 복제본에 --metrics를 GitOps로 반영했다. 신규 환경은 0.5B 상태에서 ./scripts/llm-gitops.sh metrics 실행 후 kubectl --context colima-cloudbill -n cloudbill-lab apply -k llmops/monitoring 으로 수집 서비스, ServiceMonitor와 대시보드를 설치한다. 모니터링 리소스는 Phase 4-2부터 Argo CD 앱 cloudbill-observability가 관리한다. 설정 반영에 1분 이상 걸릴 수 있다.
 
 ```sh
 python3 scripts/llm-monitor.py
@@ -292,7 +292,7 @@ AI 측정 결과 (단일 K3s 노드, Qwen 0.5B CPU 복제본 2개, 지연 단위
 
 ## Phase 3-4 · Alertmanager 경보 발생과 해제
 
-`llmops/alerts/local.yaml`을 monitoring 네임스페이스에 적용하면 Alertmanager 1개, 경보 수신기 cloudbill-notify, 규칙 3개가 생긴다. Prometheus의 alerting 대상은 `kubectl patch`로 cloudbill-alertmanager를 가리키게 했다(매니페스트 밖 수동 변경). team=cloudbill-llm 경보만 수신기로 보내고 나머지는 버린다. 수신기는 받은 경보를 로그 한 줄로 남긴다.
+`llmops/alerts/local.yaml`을 monitoring 네임스페이스에 적용하면 Alertmanager 1개, 경보 수신기 cloudbill-notify, 규칙 3개가 생긴다. Prometheus의 alerting 대상은 처음에 `kubectl patch`로 cloudbill-alertmanager를 가리키게 했고, Phase 4-2에서 Helm 설정값으로 옮겼다. team=cloudbill-llm 경보만 수신기로 보내고 나머지는 버린다. 수신기는 받은 경보를 로그 한 줄로 남긴다.
 
 | 규칙 | 조건 |
 |---|---|
@@ -351,3 +351,25 @@ AI 측정 (각 3~4회, 11월 급증 3건, 매번 3/3·12/12 통과)
 | 2건 동시, Pod 2대 | 2,272 / 2,329 / 2,422 ms | 약 1.15초 |
 
 Pod 1대에 동시에 보내면 각 요청이 약 2배로 느려져 이득이 약 6%에 그쳤다. kubectl port-forward는 Service를 지정해도 Pod 하나에만 연결되므로, 로그로 보니 요청이 모두 한 Pod로 갔고 다른 Pod는 0건이었다. rr-proxy로 연결을 두 Pod에 나누자 4건과 5건으로 분산됐고 중간값 기준 약 3.26초에서 2.33초로 약 29% 줄었다. 두 Pod가 같은 노드(colima VM CPU 5개)를 나눠 써서 요청 1건은 순차일 때보다 약 20% 느렸다. 급증이 3건이라 마지막 1건은 혼자 실행된다. rr-proxy는 Service 부하 분산을 로컬에서 흉내 내는 실습 도구이며, 클러스터 안 클라이언트는 Service가 분산한다.
+
+## Phase 4-2 · 모니터링 설정 GitOps화
+
+Phase 3에서 손으로 적용한 지표 수집, 경보, 추적 설정을 Argo CD 앱 cloudbill-observability가 GitHub main에서 자동 동기화한다.
+
+| 대상 | 관리 방식 | 파일 |
+|---|---|---|
+| LLM 지표 수집, 대시보드 (cloudbill-lab) | Argo CD | llmops/monitoring |
+| Alertmanager, 수신기, 경보 규칙 (monitoring) | Argo CD | llmops/alerts |
+| Tempo, Grafana 데이터 소스 (monitoring) | Argo CD | llmops/tracing |
+| kube-prometheus-stack (Prometheus, Grafana, 오퍼레이터) | Helm 릴리스 lab | llmops/helm/kube-prometheus-stack.yaml |
+
+`llmops/observability`가 세 폴더를 묶고, 폴더마다 kustomization에 네임스페이스를 적었다. 앱은 prune과 selfHeal을 켜서 Git에서 지운 리소스는 지우고 클러스터에서 바뀐 것은 되돌린다. default 프로젝트는 cloudbill-lab만 허용하므로 전용 AppProject를 만들고 저장소 하나, 네임스페이스 두 곳, 리소스 7종만 허용했다. 신규 환경에서는 다음을 실행한다.
+
+```sh
+helm --kube-context colima-cloudbill -n monitoring upgrade --install lab kube-prometheus-stack-96.9.1.tgz -f llmops/helm/kube-prometheus-stack.yaml
+kubectl --context colima-cloudbill -n argocd apply -f llmops/gitops/observability.yaml
+```
+
+Helm 설정값은 저장소에 없었으므로 설치된 릴리스의 값을 옮기고, 수동 patch를 `prometheus.prometheusSpec.alertingEndpoints`로 바꿨다. 업그레이드 전에 렌더링 결과를 비교해 alerting 추가 외 변경이 없음을 확인했다. Grafana 관리자 비밀번호는 차트가 기존 Secret을 조회해 유지했고, 설정 변경으로 Grafana Pod가 한 번 재시작됐다. 앱 등록 전 `kubectl diff -k llmops/observability`가 차이 0이었고, 등록 후 13개 리소스가 Synced·Healthy였으며 기존 Pod는 재시작되지 않았다.
+
+AI 확인: PrometheusRule을 지우자 1초 만에 다시 생성됐다. 삭제 직후 Prometheus가 규칙을 다시 읽으며 발생 중이던 실습 경보의 상태를 잃었고, resolved는 Alertmanager의 종료 예정 시각(약 4분 뒤)에 도착했다. 이후 `./scripts/llm-alert.sh demo`는 정상적으로 firing과 resolved를 받았다. kube-prometheus-stack 자체는 아직 Argo CD가 관리하지 않는다. 기존 앱 cloudbill-lab(mlops)은 이 작업 전부터 OutOfSync였고 이번에 건드리지 않았다.

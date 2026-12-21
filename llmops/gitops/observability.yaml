@@ -1,16 +1,34 @@
 # GitHub main의 llmops/observability를 자동 동기화한다 (지표 수집, 경보, 추적).
 # 적용: kubectl --context colima-cloudbill -n argocd apply -f llmops/gitops/observability.yaml
 # Prometheus 본체는 Helm 릴리스 lab이 관리한다 (llmops/helm/kube-prometheus-stack.yaml).
+# 전용 프로젝트로 저장소, 네임스페이스 두 곳, 리소스 종류를 실제로 쓰는 것만 허용한다.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: cloudbill-observability}
+spec:
+  sourceRepos: ["https://github.com/yeopjoonhyun/aws-cloudbill-guard.git"]
+  destinations:
+  - {namespace: cloudbill-lab, server: "https://kubernetes.default.svc"}
+  - {namespace: monitoring, server: "https://kubernetes.default.svc"}
+  namespaceResourceWhitelist:
+  - {group: "", kind: ConfigMap}
+  - {group: "", kind: Secret}
+  - {group: "", kind: Service}
+  - {group: apps, kind: Deployment}
+  - {group: monitoring.coreos.com, kind: Alertmanager}
+  - {group: monitoring.coreos.com, kind: PrometheusRule}
+  - {group: monitoring.coreos.com, kind: ServiceMonitor}
+---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata: {name: cloudbill-observability}
 spec:
-  project: default
+  project: cloudbill-observability
   source:
     repoURL: https://github.com/yeopjoonhyun/aws-cloudbill-guard.git
     targetRevision: main
     path: llmops/observability
-  destination: {server: "https://kubernetes.default.svc"}
+  destination: {namespace: monitoring, server: "https://kubernetes.default.svc"}  # 리소스마다 적힌 네임스페이스가 우선
   syncPolicy:
     automated:
       prune: true     # Git에서 지운 리소스는 클러스터에서도 지운다
