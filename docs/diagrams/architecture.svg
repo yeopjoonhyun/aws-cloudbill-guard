@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1520" height="1100" viewBox="0 0 1520 1100" role="img" aria-labelledby="title desc">
-<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AWS 배포, AI 요약, 알림은 예정.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1520" height="1270" viewBox="0 0 1520 1270" role="img" aria-labelledby="title desc">
+<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AI 요약은 Claude 또는 로컬 K3s의 KServe(Qwen)로 만들고 DB 숫자와 대조한다. K3s에서 Argo CD, Prometheus, Alertmanager, Tempo로 배포와 관측을 한다. CI는 구현, AWS 배포와 알림은 예정.</desc>
 <style>text{font-family:"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif} .title{font-size:36px;font-weight:800} .section{font-size:21px;font-weight:760} .tier{font-size:17px;font-weight:750} .label{font-size:17px;font-weight:740} .small{font-size:14px;font-weight:520} .micro{font-size:13px;font-weight:650}</style>
 <defs><marker id="a-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#265187"/></marker><marker id="a-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8aa0b8"/></marker><marker id="a-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#774889"/></marker><marker id="a-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#087875"/></marker><marker id="a-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a95017"/></marker>
 <symbol id="icon-s3" viewBox="0 0 80 80">
@@ -32,11 +32,11 @@
     </g>
 </symbol>
 </defs>
-<rect x="0" y="0" width="1520" height="1100" fill="#f3f6fb"/>
+<rect x="0" y="0" width="1520" height="1270" fill="#f3f6fb"/>
 <text x="43" y="57" class="title" fill="#172944" text-anchor="start">CloudBill Guard 아키텍처</text>
 <text x="45" y="91" class="small" fill="#4a6079" text-anchor="start">AWS 청구 데이터(CUR) 정산 검증 · 비용 이상 탐지 · 가짜 데이터와 정답지로 탐지율 측정</text>
-<rect x="1196" y="38" width="280" height="39" rx="20" fill="#e9f0fa" stroke="#c8d7ed"/>
-<text x="1336" y="63" class="micro" fill="#265187" text-anchor="middle">지금: 로컬 실행  ·  AWS 배포는 예정</text>
+<rect x="1136" y="38" width="340" height="39" rx="20" fill="#e9f0fa" stroke="#c8d7ed"/>
+<text x="1306" y="63" class="micro" fill="#265187" text-anchor="middle">지금: 로컬 실행 · 로컬 K3s 서빙  ·  AWS 배포는 예정</text>
 <rect x="43" y="118" width="1434" height="592" rx="18" fill="white" stroke="#9ab0c9"/>
 <text x="63" y="156" class="section" fill="#172944" text-anchor="start">데이터 흐름</text>
 <text x="1457" y="156" class="small" fill="#4a6079" text-anchor="end">Spring Boot 명령: load-fake · load-cur · validate · score</text>
@@ -137,14 +137,14 @@
 <rect x="1082" y="516.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
 <svg x="1089.14" y="523.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
 <text x="1127" y="529.0" class="label" fill="#172944" text-anchor="start">AI 요약 + SQL 검증</text>
-<text x="1127" y="550.0" class="small" fill="#4a6079" text-anchor="start">Haiku 5.5 · 숫자·이름·날짜를 DB와 대조</text>
+<text x="1127" y="550.0" class="small" fill="#4a6079" text-anchor="start">Haiku 5.5 또는 로컬 Qwen · 숫자를 DB와 대조</text>
 <rect x="1069" y="576" width="372" height="62" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
 <rect x="1389" y="586" width="40" height="22" rx="11" fill="#eef1f6"/>
 <text x="1409" y="602" class="micro" fill="#4a6079" text-anchor="middle">예정</text>
 <rect x="1082" y="590.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
 <svg x="1089.14" y="597.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
 <text x="1127" y="603.0" class="label" fill="#4a6079" text-anchor="start">Amazon SNS 알림</text>
-<text x="1127" y="624.0" class="small" fill="#4a6079" text-anchor="start">검증 결과 메일</text>
+<text x="1127" y="624.0" class="small" fill="#4a6079" text-anchor="start">CloudWatch 경보 → 메일</text>
 <path d="M347 256H395" fill="none" stroke="#265187" stroke-width="2" marker-end="url(#a-b)"/>
 <path d="M347 340H373V266H395" fill="none" stroke="#8aa0b8" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-g)"/>
 <path d="M533 290V342" fill="none" stroke="#265187" stroke-width="2" marker-end="url(#a-b)"/>
@@ -192,46 +192,74 @@
 <svg x="1268.14" y="817.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>
 <text x="1306" y="823.0" class="label" fill="#172944" text-anchor="start">표 출력</text>
 <text x="1306" y="844.0" class="small" fill="#4a6079" text-anchor="start">README 수치 출처</text>
-<rect x="43" y="902" width="1434" height="150" rx="16" fill="white" stroke="#e2d6cb" />
-<text x="63" y="938" class="section" fill="#a95017" text-anchor="start">배포 경로</text>
-<rect x="63" y="964" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<rect x="43" y="902" width="1434" height="150" rx="16" fill="white" stroke="#c8d7ed"/>
+<text x="63" y="938" class="section" fill="#265187" text-anchor="start">로컬 K3s · 모델 서빙과 운영</text>
+<rect x="63" y="964" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
 <rect x="76" y="980.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
-<svg x="83.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 4-10 7"/></svg>
-<text x="121" y="993.0" class="label" fill="#172944" text-anchor="start">GitHub Actions</text>
-<text x="121" y="1014.0" class="small" fill="#4a6079" text-anchor="start">테스트 · 빌드 · OIDC</text>
-<path d="M321 997H343" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
-<rect x="347" y="964" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<svg x="83.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/></svg>
+<text x="121" y="993.0" class="label" fill="#172944" text-anchor="start">Argo CD</text>
+<text x="121" y="1014.0" class="small" fill="#4a6079" text-anchor="start">Git 커밋 → 클러스터 동기화</text>
+<rect x="347" y="964" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
 <rect x="360" y="980.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
-<svg x="367.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
-<text x="405" y="993.0" class="label" fill="#172944" text-anchor="start">Docker 이미지</text>
-<text x="405" y="1014.0" class="small" fill="#4a6079" text-anchor="start">Spring Boot 앱</text>
-<path d="M605 997H627" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
-<rect x="631" y="964" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<svg x="367.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+<text x="405" y="993.0" class="label" fill="#172944" text-anchor="start">KServe</text>
+<text x="405" y="1014.0" class="small" fill="#4a6079" text-anchor="start">통계 모델 · Qwen 0.5B ×2</text>
+<rect x="631" y="964" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
 <rect x="644" y="980.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
-<svg x="651.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
-<text x="689" y="993.0" class="label" fill="#172944" text-anchor="start">Amazon EC2</text>
-<text x="689" y="1014.0" class="small" fill="#4a6079" text-anchor="start">적재 · 검증 배치</text>
-<path d="M889 997H911" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
-<rect x="915" y="964" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
-<use x="928" y="980.0" width="34" height="34" xlink:href="#icon-rds"/>
-<text x="973" y="993.0" class="label" fill="#172944" text-anchor="start">Amazon RDS</text>
-<text x="973" y="1014.0" class="small" fill="#4a6079" text-anchor="start">MySQL</text>
-<path d="M1173 997H1195" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
-<rect x="1199" y="964" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
-<use x="1212" y="980.0" width="34" height="34" xlink:href="#icon-logs"/>
-<text x="1257" y="993.0" class="label" fill="#172944" text-anchor="start">Amazon CloudWatch</text>
-<text x="1257" y="1014.0" class="small" fill="#4a6079" text-anchor="start">로그 · 실패 경보</text>
-<rect x="170" y="918" width="48" height="24" rx="12" fill="#eef1f6"/>
-<text x="194" y="935" class="micro" fill="#4a6079" text-anchor="middle">예정</text>
-<path d="M45 1075H77" stroke="#265187" stroke-width="2"/>
-<text x="87" y="1080" class="micro" fill="#4a6079" text-anchor="start">데이터 흐름 (구현)</text>
-<path d="M220 1075H252" stroke="#8aa0b8" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="262" y="1080" class="micro" fill="#4a6079" text-anchor="start">예정</text>
-<path d="M395 1075H427" stroke="#774889" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="437" y="1080" class="micro" fill="#4a6079" text-anchor="start">채점 (정답지)</text>
-<path d="M570 1075H602" stroke="#087875" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="612" y="1080" class="micro" fill="#4a6079" text-anchor="start">측정 순서</text>
-<path d="M745 1075H777" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5"/>
-<text x="787" y="1080" class="micro" fill="#4a6079" text-anchor="start">배포 (예정)</text>
-<text x="1475" y="1080" class="micro" fill="#4a6079" text-anchor="end">aws-cloudbill-guard</text>
+<svg x="651.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>
+<text x="689" y="993.0" class="label" fill="#172944" text-anchor="start">Prometheus</text>
+<text x="689" y="1014.0" class="small" fill="#4a6079" text-anchor="start">지표 · Grafana 대시보드</text>
+<rect x="915" y="964" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
+<rect x="928" y="980.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
+<svg x="935.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+<text x="973" y="993.0" class="label" fill="#172944" text-anchor="start">Alertmanager</text>
+<text x="973" y="1014.0" class="small" fill="#4a6079" text-anchor="start">경보 → 웹훅 알림</text>
+<rect x="1199" y="964" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
+<rect x="1212" y="980.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
+<svg x="1219.14" y="987.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M8 12h10M12 18h8"/><circle cx="4" cy="6" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="18" r="1"/></svg>
+<text x="1257" y="993.0" class="label" fill="#172944" text-anchor="start">Tempo</text>
+<text x="1257" y="1014.0" class="small" fill="#4a6079" text-anchor="start">OpenTelemetry 트레이스</text>
+<text x="1457" y="938" class="small" fill="#4a6079" text-anchor="end">AI 요약의 로컬 LLM과 이상 탐지 모델을 여기서 서빙</text>
+<rect x="43" y="1072" width="1434" height="150" rx="16" fill="white" stroke="#e2d6cb"/>
+<text x="63" y="1108" class="section" fill="#a95017" text-anchor="start">AWS 배포 경로</text>
+<rect x="63" y="1134" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
+<rect x="76" y="1150.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
+<svg x="83.14" y="1157.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 4-10 7"/></svg>
+<text x="121" y="1163.0" class="label" fill="#172944" text-anchor="start">GitHub Actions</text>
+<text x="121" y="1184.0" class="small" fill="#4a6079" text-anchor="start">테스트 · 비밀키 검사 · 빌드</text>
+<path d="M321 1167H343" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
+<rect x="347" y="1134" width="254" height="66" rx="10" fill="white" stroke="#d2deec"/>
+<rect x="360" y="1150.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
+<svg x="367.14" y="1157.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+<text x="405" y="1163.0" class="label" fill="#172944" text-anchor="start">Docker 이미지</text>
+<text x="405" y="1184.0" class="small" fill="#4a6079" text-anchor="start">CI에서 빌드 확인</text>
+<path d="M605 1167H627" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
+<rect x="631" y="1134" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<rect x="644" y="1150.0" width="34" height="34" rx="8" fill="#f2f5fa" stroke="#e2e9f3"/>
+<svg x="651.14" y="1157.14" width="19.72" height="19.72" viewBox="0 0 24 24" fill="none" stroke="#265187" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+<text x="689" y="1163.0" class="label" fill="#172944" text-anchor="start">Amazon EC2</text>
+<text x="689" y="1184.0" class="small" fill="#4a6079" text-anchor="start">적재 · 검증 배치</text>
+<path d="M889 1167H911" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
+<rect x="915" y="1134" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<use x="928" y="1150.0" width="34" height="34" xlink:href="#icon-rds"/>
+<text x="973" y="1163.0" class="label" fill="#172944" text-anchor="start">Amazon RDS</text>
+<text x="973" y="1184.0" class="small" fill="#4a6079" text-anchor="start">MySQL</text>
+<path d="M1173 1167H1195" fill="none" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a-o)"/>
+<rect x="1199" y="1134" width="254" height="66" rx="10" fill="#fbfcfe" stroke="#8aa0b8" stroke-dasharray="6 5"/>
+<use x="1212" y="1150.0" width="34" height="34" xlink:href="#icon-logs"/>
+<text x="1257" y="1163.0" class="label" fill="#172944" text-anchor="start">Amazon CloudWatch</text>
+<text x="1257" y="1184.0" class="small" fill="#4a6079" text-anchor="start">로그 · 실패 경보</text>
+<rect x="222" y="1088" width="96" height="24" rx="12" fill="#eef1f6"/>
+<text x="270" y="1105" class="micro" fill="#4a6079" text-anchor="middle">EC2부터 예정</text>
+<path d="M45 1245H77" stroke="#265187" stroke-width="2"/>
+<text x="87" y="1250" class="micro" fill="#4a6079" text-anchor="start">데이터 흐름 (구현)</text>
+<path d="M220 1245H252" stroke="#8aa0b8" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="262" y="1250" class="micro" fill="#4a6079" text-anchor="start">예정</text>
+<path d="M395 1245H427" stroke="#774889" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="437" y="1250" class="micro" fill="#4a6079" text-anchor="start">채점 (정답지)</text>
+<path d="M570 1245H602" stroke="#087875" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="612" y="1250" class="micro" fill="#4a6079" text-anchor="start">측정 순서</text>
+<path d="M745 1245H777" stroke="#a95017" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="787" y="1250" class="micro" fill="#4a6079" text-anchor="start">배포</text>
+<text x="1475" y="1250" class="micro" fill="#4a6079" text-anchor="end">aws-cloudbill-guard</text>
 </svg>

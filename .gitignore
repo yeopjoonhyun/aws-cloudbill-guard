@@ -44,3 +44,9 @@ data/
 
 ### 브라우저 확인용 스크린샷 ###
 .playwright-mcp/
+
+### Terraform (상태 파일에는 자원 정보가 들어 있어 커밋하지 않는다) ###
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

@@ -5,7 +5,7 @@
 from pathlib import Path
 
 HERE = Path(__file__).parent
-W, H = 1520, 1100
+W, H = 1520, 1270
 INK, SUB, LINE = "#172944", "#4a6079", "#d2deec"
 BLUE, PURPLE, TEAL, BROWN, GRAY = "#265187", "#774889", "#087875", "#a95017", "#8aa0b8"
 
@@ -25,6 +25,9 @@ GLYPH = {
     "table": '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
     "branch": '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 4-10 7"/>',
     "box": '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+    "sync": '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/>',
+    "chart": '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/>',
+    "trace": '<path d="M4 6h10M8 12h10M12 18h8"/><circle cx="4" cy="6" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="18" r="1"/>',
     "server": '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
 }
 
@@ -79,15 +82,16 @@ def pill(cx, y, w, s, fill, color):
     text(cx, y + 18, s, "micro", color, "middle")
 
 
-def lane(y, h, title, color, steps, step_w, dash_color, planned=False):
-    add(f'<rect x="43" y="{y}" width="1434" height="{h}" rx="16" fill="white" stroke="#e2d6cb" />'
-        if color == BROWN else f'<rect x="43" y="{y}" width="1434" height="{h}" rx="16" fill="white" stroke="#cfe3e2"/>')
+def lane(y, h, title, color, steps, step_w, dash_color, planned=False, arrows=True):
+    """planned 레인에서도 단계 끝에 True를 붙이면 그 단계는 실선(구현됨)."""
+    stroke = {BROWN: "#e2d6cb", TEAL: "#cfe3e2"}.get(color, "#c8d7ed")
+    add(f'<rect x="43" y="{y}" width="1434" height="{h}" rx="16" fill="white" stroke="{stroke}"/>')
     text(63, y + 36, title, "section", color)
     cy = y + 62
     x = 63
-    for i, (ic, label, small) in enumerate(steps):
-        card(x, cy, step_w, 66, ic, label, small, isize=34, dashed=planned)
-        if i < len(steps) - 1:
+    for i, (ic, label, small, *done) in enumerate(steps):
+        card(x, cy, step_w, 66, ic, label, small, isize=34, dashed=planned and not done)
+        if arrows and i < len(steps) - 1:
             arrow(f"M{x + step_w + 4} {cy + 33}H{x + step_w + 26}", dash_color, "6 5", "t" if color == TEAL else "o")
         x += step_w + 30
 
@@ -95,8 +99,8 @@ def lane(y, h, title, color, steps, step_w, dash_color, planned=False):
 # ---------- 머리말 ----------
 text(43, 57, "CloudBill Guard 아키텍처", "title")
 text(45, 91, "AWS 청구 데이터(CUR) 정산 검증 · 비용 이상 탐지 · 가짜 데이터와 정답지로 탐지율 측정", "small", SUB)
-add(f'<rect x="1196" y="38" width="280" height="39" rx="20" fill="#e9f0fa" stroke="#c8d7ed"/>')
-text(1336, 63, "지금: 로컬 실행  ·  AWS 배포는 예정", "micro", BLUE, "middle")
+add(f'<rect x="1136" y="38" width="340" height="39" rx="20" fill="#e9f0fa" stroke="#c8d7ed"/>')
+text(1306, 63, "지금: 로컬 실행 · 로컬 K3s 서빙  ·  AWS 배포는 예정", "micro", BLUE, "middle")
 
 # ---------- 1. 데이터 흐름 ----------
 add(f'<rect x="43" y="118" width="1434" height="592" rx="18" fill="white" stroke="#9ab0c9"/>')
@@ -146,8 +150,8 @@ card(1069, 222, 372, 68, "list", "발견 사항", "validation_finding · 금액 
 card(1069, 316, 372, 68, "target", "채점기 · score", "정답지와 대조 · 탐지율 · 오탐 · 처리 시간")
 text(1071, 418, "리포트와 알림", "micro", SUB)
 card(1069, 428, 372, 62, "report", "월별 리포트", "계정·서비스별 합계 · 전월 대비", isize=34)
-card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "Haiku 5.5 · 숫자·이름·날짜를 DB와 대조", isize=34)
-card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "검증 결과 메일", planned=True, isize=34)
+card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "Haiku 5.5 또는 로컬 Qwen · 숫자를 DB와 대조", isize=34)
+card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "CloudWatch 경보 → 메일", planned=True, isize=34)
 
 # 화살표
 arrow("M347 256H395")                                   # 생성기 → 적재기
@@ -170,22 +174,32 @@ lane(732, 150, "score 명령 · 탐지율 측정 순서", TEAL, [
     ("table", "표 출력", "README 수치 출처"),
 ], 207, TEAL)
 
-# ---------- 3. 배포 경로 (예정) ----------
-lane(902, 150, "배포 경로", BROWN, [
-    ("branch", "GitHub Actions", "테스트 · 빌드 · OIDC"),
-    ("box", "Docker 이미지", "Spring Boot 앱"),
+# ---------- 3. 로컬 K3s (구현) ----------
+lane(902, 150, "로컬 K3s · 모델 서빙과 운영", BLUE, [
+    ("sync", "Argo CD", "Git 커밋 → 클러스터 동기화"),
+    ("server", "KServe", "통계 모델 · Qwen 0.5B ×2"),
+    ("chart", "Prometheus", "지표 · Grafana 대시보드"),
+    ("bell", "Alertmanager", "경보 → 웹훅 알림"),
+    ("trace", "Tempo", "OpenTelemetry 트레이스"),
+], 254, BLUE, arrows=False)
+text(1457, 938, "AI 요약의 로컬 LLM과 이상 탐지 모델을 여기서 서빙", "small", SUB, "end")
+
+# ---------- 4. AWS 배포 경로 (CI만 구현) ----------
+lane(1072, 150, "AWS 배포 경로", BROWN, [
+    ("branch", "GitHub Actions", "테스트 · 비밀키 검사 · 빌드", True),
+    ("box", "Docker 이미지", "CI에서 빌드 확인", True),
     ("server", "Amazon EC2", "적재 · 검증 배치"),
     ("icon-rds", "Amazon RDS", "MySQL"),
     ("icon-logs", "Amazon CloudWatch", "로그 · 실패 경보"),
 ], 254, BROWN, planned=True)
-add(f'<rect x="170" y="918" width="48" height="24" rx="12" fill="#eef1f6"/>')
-text(194, 935, "예정", "micro", SUB, "middle")
+add(f'<rect x="222" y="1088" width="96" height="24" rx="12" fill="#eef1f6"/>')
+text(270, 1105, "EC2부터 예정", "micro", SUB, "middle")
 
 # ---------- 범례 ----------
-ly = 1080
+ly = 1250
 for i, (label, color, dash) in enumerate([
         ("데이터 흐름 (구현)", BLUE, None), ("예정", GRAY, "6 5"), ("채점 (정답지)", PURPLE, "6 5"),
-        ("측정 순서", TEAL, "6 5"), ("배포 (예정)", BROWN, "6 5")]):
+        ("측정 순서", TEAL, "6 5"), ("배포", BROWN, "6 5")]):
     x = 45 + i * 175
     da = f' stroke-dasharray="{dash}"' if dash else ""
     add(f'<path d="M{x} {ly - 5}H{x + 32}" stroke="{color}" stroke-width="2"{da}/>')
@@ -198,7 +212,7 @@ markers = "".join(
     f'<path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
     for k, c in {"b": BLUE, "g": GRAY, "p": PURPLE, "t": TEAL, "o": BROWN}.items())
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="title desc">
-<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AWS 배포, AI 요약, 알림은 예정.</desc>
+<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AI 요약은 Claude 또는 로컬 K3s의 KServe(Qwen)로 만들고 DB 숫자와 대조한다. K3s에서 Argo CD, Prometheus, Alertmanager, Tempo로 배포와 관측을 한다. CI는 구현, AWS 배포와 알림은 예정.</desc>
 <style>text{{font-family:"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif}} .title{{font-size:36px;font-weight:800}} .section{{font-size:21px;font-weight:760}} .tier{{font-size:17px;font-weight:750}} .label{{font-size:17px;font-weight:740}} .small{{font-size:14px;font-weight:520}} .micro{{font-size:13px;font-weight:650}}</style>
 <defs>{markers}
 {(HERE / "aws-icons.svgfrag").read_text(encoding="utf-8")}
