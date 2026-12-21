@@ -40,6 +40,9 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      # KServe 모델(mlops/model.py v1·v2·v3) 단위 테스트. 표준 라이브러리만 써서 설치가 필요 없다
+      - run: python3 -m unittest test_lab -v
+        working-directory: mlops
       # 테스트 34개. 탐지율 회귀 검사(ScoreRegressionTest)도 여기서 돈다
       - run: ./gradlew test --no-daemon
       - name: 실패하면 테스트 보고서 남기기

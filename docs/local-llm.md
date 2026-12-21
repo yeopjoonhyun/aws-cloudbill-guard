@@ -372,4 +372,8 @@ kubectl --context colima-cloudbill -n argocd apply -f llmops/gitops/observabilit
 
 Helm 설정값은 저장소에 없었으므로 설치된 릴리스의 값을 옮기고, 수동 patch를 `prometheus.prometheusSpec.alertingEndpoints`로 바꿨다. 업그레이드 전에 렌더링 결과를 비교해 alerting 추가 외 변경이 없음을 확인했다. Grafana 관리자 비밀번호는 차트가 기존 Secret을 조회해 유지했고, 설정 변경으로 Grafana Pod가 한 번 재시작됐다. 앱 등록 전 `kubectl diff -k llmops/observability`가 차이 0이었고, 등록 후 13개 리소스가 Synced·Healthy였으며 기존 Pod는 재시작되지 않았다.
 
-AI 확인: PrometheusRule을 지우자 1초 만에 다시 생성됐다. 삭제 직후 Prometheus가 규칙을 다시 읽으며 발생 중이던 실습 경보의 상태를 잃었고, resolved는 Alertmanager의 종료 예정 시각(약 4분 뒤)에 도착했다. 이후 `./scripts/llm-alert.sh demo`는 정상적으로 firing과 resolved를 받았다. kube-prometheus-stack 자체는 아직 Argo CD가 관리하지 않는다. 기존 앱 cloudbill-lab(mlops)은 이 작업 전부터 OutOfSync였고 이번에 건드리지 않았다.
+AI 확인: PrometheusRule을 지우자 1초 만에 다시 생성됐다. 삭제 직후 Prometheus가 규칙을 다시 읽으며 발생 중이던 실습 경보의 상태를 잃었고, resolved는 Alertmanager의 종료 예정 시각(약 4분 뒤)에 도착했다. 이후 `./scripts/llm-alert.sh demo`는 정상적으로 firing과 resolved를 받았다. kube-prometheus-stack 자체는 아직 Argo CD가 관리하지 않는다.
+
+### cloudbill-lab 앱 OutOfSync 정리
+
+수동 동기화 앱 cloudbill-lab은 b9b8eff 이후 동기화되지 않아 OutOfSync였다. 이후 클러스터에 영향을 주는 변경은 mlops/model.py의 v3 계산 추가와 쓰지 않는 import 삭제뿐이고 운영 서비스는 MODEL_VERSION v1이다. 동기화 전에 math 사용이 없음, cloudbill-v3-eval이 별도 ConfigMap(cloudbill-v3-eval-code)을 씀, mlops 단위 테스트 5건 통과를 확인했다. 고정 시드 입력 200건을 동기화 전후 운영 서비스에 보내 응답 JSON이 완전히 같음을 확인했다(v1, 이상 판정 138건). 이전 코드 ConfigMap은 어떤 Pod도 쓰지 않음을 확인한 뒤 그 리소스만 prune했다. 이후 Argo CD 앱 cloudbill-lab, cloudbill-llm, cloudbill-observability가 모두 Synced·Healthy다. mlops 단위 테스트는 CI에 포함돼 있지 않다.
