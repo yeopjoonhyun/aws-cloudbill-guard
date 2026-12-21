@@ -332,3 +332,22 @@ KServe LLM을 18080으로 연결하고 local-sql-demo를 실행한다. AiSummary
 AI 실행 결과 항목 3/3, 대조 12/12, span 25개, 전체 3,167 ms. SQL 조회 6건은 처음 48 ms 안에 끝났고, LLM 요청 3건(1,121 / 962 / 955 ms)이 차례로 실행돼 전체의 약 96%를 차지했다. 검증은 6.8 ms였다. 요청이 순차라 복제본 2개를 동시에 쓰지 못한다. Prepare/Execute statement는 MySQL 드라이버 단계라 SELECT와 겹쳐 보인다. 앱 시작 때 연결 준비 조회는 별도 trace로 남는다.
 
 Grafana Explore에서 TraceQL `{ resource.service.name = "cloudbill-guard" }`로 목록을 보고 trace를 연다. 사용자가 Grafana에서 trace 5건과 span 4개 타임라인을 확인했다.
+
+## Phase 4-1 · LLM 요청 병렬화
+
+Phase 3-5 trace에서 LLM 요청 3건이 차례로 실행돼 전체의 약 96%를 차지했다. LocalSummary.ask가 요청을 2건씩 동시에 보내도록 바꿨다(PARALLEL = 2, 복제본 수와 같음). 결과는 입력 순서대로 모으고, 한 건이 실패하면 나머지를 취소한 뒤 원래 오류 종류(연결 실패, 시간 초과, JSON 오류)로 알린다. 장애 테스트 6건과 전체 테스트가 통과했다.
+
+```sh
+./scripts/llm-trace.sh sql        # 앱 → Service port-forward (Pod 1대에 연결)
+./scripts/llm-trace.sh sql-both   # 앱 → scripts/rr-proxy.py → Pod 2대에 연결을 번갈아
+```
+
+AI 측정 (각 3~4회, 11월 급증 3건, 매번 3/3·12/12 통과)
+
+| 조건 | 전체 시간 | LLM 요청 1건 |
+|---|---|---|
+| 순차, Pod 1대 | 3,167 / 3,213 / 3,304 / 3,403 ms | 약 0.96초 |
+| 2건 동시, Pod 1대 | 3,015 / 3,082 / 3,146 ms | 약 1.93초 |
+| 2건 동시, Pod 2대 | 2,272 / 2,329 / 2,422 ms | 약 1.15초 |
+
+Pod 1대에 동시에 보내면 각 요청이 약 2배로 느려져 이득이 약 6%에 그쳤다. kubectl port-forward는 Service를 지정해도 Pod 하나에만 연결되므로, 로그로 보니 요청이 모두 한 Pod로 갔고 다른 Pod는 0건이었다. rr-proxy로 연결을 두 Pod에 나누자 4건과 5건으로 분산됐고 중간값 기준 약 3.26초에서 2.33초로 약 29% 줄었다. 두 Pod가 같은 노드(colima VM CPU 5개)를 나눠 써서 요청 1건은 순차일 때보다 약 20% 느렸다. 급증이 3건이라 마지막 1건은 혼자 실행된다. rr-proxy는 Service 부하 분산을 로컬에서 흉내 내는 실습 도구이며, 클러스터 안 클라이언트는 Service가 분산한다.
