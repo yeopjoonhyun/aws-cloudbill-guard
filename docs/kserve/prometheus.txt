@@ -1,0 +1,6 @@
+dashboard 200 None
+up{namespace="cloudbill-lab"} [(None, '1')]
+max by(version)(max_over_time(cloudbill_inference_seconds_count[15m])) [('v1', '30'), ('v2', '60')]
+histogram_quantile(0.95, sum by (le, version) (rate(cloudbill_inference_seconds_bucket[5m]))) [('v2', '0.00095')]
+sum by(version) (rate(cloudbill_inference_seconds_count[5m])) [('v2', '0.2724266666666667')]
+sum by(version) (rate(cloudbill_rejected_total[5m])) [('v2', '0.009081333333333334')]

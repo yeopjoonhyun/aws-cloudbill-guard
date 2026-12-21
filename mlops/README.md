@@ -28,10 +28,12 @@ done
 
 2026-12-21 로컬 테스트 4개 통과. 그룹 분리와 누락일, 정상·급증, 잘못된 값, HTTP 응답 및 지표를 확인했다. 테스트가 버전별로 로컬 서버를 다시 열어 동일 입력에 정상 → 급증 → 정상을 확인했다. 이는 배포 롤백 테스트가 아니다.
 
-## 클러스터 실습 절차 (미실행)
+## K3s 클러스터 배포와 복구
 
-1. kustomize build . 로 코드 ConfigMap 이름과 InferenceService의 참조가 같은지 확인한다. 이 단계까지 로컬에서 확인했다.
+[단계별 결과 · Argo CD 이력 · 추론 응답 · Prometheus 쿼리](../docs/kserve/README.md)
+
+1. kustomize build . 로 코드 ConfigMap 이름과 InferenceService의 참조가 같은지 확인한다.
 2. 격리된 실습 클러스터에 KServe Standard, Argo CD, Prometheus Operator 및 Grafana가 필요하다. 인증 없는 단일 프로세스 실습 서버이므로 외부 노출을 차단한다. Prometheus의 ServiceMonitor 선택 레이블 및 네임스페이스, Grafana 사이드카의 grafana_dashboard 레이블과 네임스페이스 범위를 맞춘다. 사이드카 없이 cloudbill.json을 가져와도 된다.
 3. 변경을 Git에 올린 뒤 application.yaml의 저장소와 브랜치를 실제 게시 위치에 맞춘다. 실습 컨텍스트에서만 Application을 등록하고 Argo CD에서 수동 Sync한다. application.yaml 자체는 Kustomization에 포함되지 않는다.
-4. cloudbill-lab 네임스페이스의 cloudbill-metrics 서비스에 8080 포트 포워딩 후 위 요청을 반복한다. Prometheus Targets에서 수집 상태를 확인한다. Grafana에서 버전별 5분 구간 p95와 성공·거부 요청률을 비교한다. 지연시간은 배치 계산 시간이며 네트워크와 JSON 파싱은 제외한다.
-5. serving.yaml의 MODEL_VERSION을 v2로 변경한 커밋을 동기화한다. 새 파드 준비 후 포트 포워딩을 다시 연결하고 버전과 동일 입력의 판정을 확인한다. 복구 시 버전 변경 커밋만 git revert한 뒤 동기화하고 v1의 응답과 지표를 다시 확인한다. 기존 로그와 Git 리비전을 함께 기록한다.
+4. cloudbill-lab 네임스페이스의 cloudbill-predictor 서비스의 80번 포트를 로컬 8080으로 포워딩 후 위 요청을 반복한다. Prometheus Targets에서 수집 상태를 확인한다. Grafana에서 버전별 5분 구간 p95와 성공·거부 요청률을 비교한다. 지연시간은 배치 계산 시간이며 네트워크와 JSON 파싱은 제외한다.
+5. Argo CD Application의 spec.source.kustomize.patches에 [동기화 이력](../docs/kserve/history.json)의 두 번째 항목에 기록된 패치를 적용해 MODEL_VERSION을 v2로 바꾸고 수동 동기화한다. 새 파드가 준비되면 포트 포워딩을 다시 연결하고 같은 입력으로 판정을 비교한다. 추가한 패치를 제거하고 재동기화해 v1 버전과 응답이 모두 돌아오는지 확인한다.

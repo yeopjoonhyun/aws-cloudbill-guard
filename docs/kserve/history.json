@@ -1,0 +1,27 @@
+[
+  [
+    0,
+    "2026-12-21T06:42:20Z",
+    null
+  ],
+  [
+    1,
+    "2026-12-21T06:43:26Z",
+    {
+      "patches": [
+        {
+          "patch": "- op: replace\n  path: /spec/predictor/containers/0/env/0/value\n  value: v2",
+          "target": {
+            "kind": "InferenceService",
+            "name": "cloudbill"
+          }
+        }
+      ]
+    }
+  ],
+  [
+    2,
+    "2026-12-21T06:44:00Z",
+    null
+  ]
+]

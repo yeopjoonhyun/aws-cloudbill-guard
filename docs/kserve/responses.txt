@@ -1,0 +1,8 @@
+v1 Synced Healthy b9b8effbfbda9dfcbc5cc9e04ef12f1b76bf250e ['cloudbill-predictor-6498f7f8bf-nlfsh']
+30 x 200, 1 x 400 {'version': 'v1', 'predictions': [{'baseline': 22.857142857142858, 'score': 0.06804138174397716, 'anomaly': False}, {'baseline': 10, 'score': 0.0, 'anomaly': False}, {'baseline': 10, 'score': 50.0, 'anomaly': True}]}
+v2 Synced Healthy b9b8effbfbda9dfcbc5cc9e04ef12f1b76bf250e ['cloudbill-predictor-6498f7f8bf-nlfsh', 'cloudbill-predictor-65589dc6cd-qxrvr']
+30 x 200, 1 x 400 {'version': 'v2', 'predictions': [{'baseline': 10, 'score': 30.0, 'anomaly': True}, {'baseline': 10, 'score': 0.0, 'anomaly': False}, {'baseline': 10, 'score': 50.0, 'anomaly': True}]}
+v2 Synced Healthy b9b8effbfbda9dfcbc5cc9e04ef12f1b76bf250e ['cloudbill-predictor-6498f7f8bf-nlfsh', 'cloudbill-predictor-65589dc6cd-qxrvr']
+30 x 200, 1 x 400 {'version': 'v2', 'predictions': [{'baseline': 10, 'score': 30.0, 'anomaly': True}, {'baseline': 10, 'score': 0.0, 'anomaly': False}, {'baseline': 10, 'score': 50.0, 'anomaly': True}]}
+v1 Synced Healthy b9b8effbfbda9dfcbc5cc9e04ef12f1b76bf250e ['cloudbill-predictor-6498f7f8bf-4jbdr', 'cloudbill-predictor-65589dc6cd-qxrvr']
+30 x 200, 1 x 400 {'version': 'v1', 'predictions': [{'baseline': 22.857142857142858, 'score': 0.06804138174397716, 'anomaly': False}, {'baseline': 10, 'score': 0.0, 'anomaly': False}, {'baseline': 10, 'score': 50.0, 'anomaly': True}]}
