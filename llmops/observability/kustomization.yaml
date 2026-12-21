@@ -1,0 +1,7 @@
+# Argo CD 앱 cloudbill-observability가 이 폴더를 동기화한다 (llmops/gitops/observability.yaml)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../monitoring   # cloudbill-lab: LLM 지표 수집 Service, ServiceMonitor, Grafana 대시보드
+- ../alerts       # monitoring: Alertmanager, 경보 수신기, 경보 규칙
+- ../tracing      # monitoring: Tempo, Grafana 데이터 소스

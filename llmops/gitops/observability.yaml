@@ -1,0 +1,17 @@
+# GitHub main의 llmops/observability를 자동 동기화한다 (지표 수집, 경보, 추적).
+# 적용: kubectl --context colima-cloudbill -n argocd apply -f llmops/gitops/observability.yaml
+# Prometheus 본체는 Helm 릴리스 lab이 관리한다 (llmops/helm/kube-prometheus-stack.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: cloudbill-observability}
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yeopjoonhyun/aws-cloudbill-guard.git
+    targetRevision: main
+    path: llmops/observability
+  destination: {server: "https://kubernetes.default.svc"}
+  syncPolicy:
+    automated:
+      prune: true     # Git에서 지운 리소스는 클러스터에서도 지운다
+      selfHeal: true  # 클러스터에서 손으로 바꾸면 Git 상태로 되돌린다

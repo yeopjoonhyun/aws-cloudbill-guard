@@ -1,0 +1,24 @@
+# kube-prometheus-stack 96.9.1 설정값 (릴리스 이름 lab, 네임스페이스 monitoring)
+# 적용: helm --kube-context colima-cloudbill -n monitoring upgrade lab kube-prometheus-stack-96.9.1.tgz -f llmops/helm/kube-prometheus-stack.yaml
+alertmanager:
+  enabled: false            # 차트의 Alertmanager 대신 llmops/alerts의 cloudbill Alertmanager를 쓴다
+grafana:
+  sidecar:
+    dashboards:
+      searchNamespace: ALL  # cloudbill-lab의 대시보드 ConfigMap도 읽는다
+kubeControllerManager:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    alertingEndpoints:      # 경보를 llmops/alerts의 Alertmanager로 보낸다
+    - {namespace: monitoring, name: cloudbill-alertmanager, port: web, apiVersion: v2}
+prometheusOperator:
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
