@@ -319,6 +319,16 @@ AI 측정 결과 (단일 K3s 노드, Qwen 0.5B CPU 복제본 2개, 지연 단위
 
 LLM Service와 Tempo로 port-forward한 뒤 agent를 붙인 localDemo --kserve를 실행하고, Tempo에서 이번 실행 trace를 찾아 span을 출력한다. Java 코드는 바꾸지 않았다. `OTEL_INSTRUMENTATION_METHODS_INCLUDE`로 LocalSummary의 main, request, validate를 span으로 만들고, HTTP 호출(POST)은 agent가 자동 계측한다. build.gradle의 localDemo는 OTEL_JAVAAGENT가 있을 때만 agent를 붙인다.
 
-AI 실행 5회, 전체 1,271~1,345 ms. 한 예시는 main 1,318 / request 1,208 / POST 1,157 / validate 2.3 ms로 전체 시간의 약 88%가 LLM 응답 대기였다. llama.cpp 서버는 trace를 보내지 않아 서버 내부 단계(대기열, 토큰 생성)는 나뉘지 않는다. MySQL이 꺼져 있어 SQL 조회가 포함된 local-sql-demo 경로는 계측하지 않았다.
+AI 실행 5회, 전체 1,271~1,345 ms. 한 예시는 main 1,318 / request 1,208 / POST 1,157 / validate 2.3 ms로 전체 시간의 약 88%가 LLM 응답 대기였다. llama.cpp 서버는 trace를 보내지 않아 서버 내부 단계(대기열, 토큰 생성)는 나뉘지 않는다.
+
+### SQL 조회까지 포함한 trace
+
+```sh
+./scripts/llm-trace.sh sql
+```
+
+KServe LLM을 18080으로 연결하고 local-sql-demo를 실행한다. AiSummary.run을 시작점으로, MySQL 조회(JDBC 자동 계측), 급증 건별 LLM 요청, 검증이 한 trace에 담긴다. agent는 build.gradle에서 모든 JavaExec 작업(bootRun 포함)에 붙는다. 실행할 때마다 data/reports의 11월 local 리포트를 갱신한다.
+
+AI 실행 결과 항목 3/3, 대조 12/12, span 25개, 전체 3,167 ms. SQL 조회 6건은 처음 48 ms 안에 끝났고, LLM 요청 3건(1,121 / 962 / 955 ms)이 차례로 실행돼 전체의 약 96%를 차지했다. 검증은 6.8 ms였다. 요청이 순차라 복제본 2개를 동시에 쓰지 못한다. Prepare/Execute statement는 MySQL 드라이버 단계라 SELECT와 겹쳐 보인다. 앱 시작 때 연결 준비 조회는 별도 trace로 남는다.
 
 Grafana Explore에서 TraceQL `{ resource.service.name = "cloudbill-guard" }`로 목록을 보고 trace를 연다. 사용자가 Grafana에서 trace 5건과 span 4개 타임라인을 확인했다.

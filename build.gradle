@@ -46,7 +46,11 @@ tasks.withType(JavaCompile).configureEach {
 tasks.register('localDemo', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'com.cloudbillguard.ai.LocalSummary'
-    def agent = System.getenv('OTEL_JAVAAGENT') // scripts/llm-trace.sh가 설정. 없으면 추적 없이 실행
+}
+
+// scripts/llm-trace.sh가 OTEL_JAVAAGENT를 설정하면 bootRun, localDemo 등에 추적 agent를 붙인다. 없으면 평소대로 실행
+tasks.withType(JavaExec).configureEach {
+    def agent = System.getenv('OTEL_JAVAAGENT')
     if (agent) jvmArgs "-javaagent:$agent"
 }
 
