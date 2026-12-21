@@ -1,6 +1,5 @@
 """CloudBill Guard: rolling one-sided cost anomaly detector, KServe V1 REST."""
 import json
-import math
 import os
 import statistics
 import time
@@ -9,12 +8,19 @@ from http.server import BaseHTTPRequestHandler
 from socketserver import TCPServer as HTTPServer
 
 VERSION = os.getenv("MODEL_VERSION", "v1")
-if VERSION not in ("v1", "v2"):
+if VERSION not in ("v1", "v2", "v3"):
     raise ValueError("unsupported MODEL_VERSION")
 PATH = "/v1/models/cloudbill:predict"
 BUCKETS = (.001, .005, .01, .025, .05, .1, .25, .5, 1, 2, 5, 10)
 counts = Counter()
 elapsed = 0.0
+
+
+V3_MULTIPLIER = 2.5
+
+
+def median_alert(center, today, multiplier):
+    return today >= multiplier * center and today - center >= .5
 
 
 def predict(row, version):
@@ -23,6 +29,11 @@ def predict(row, version):
     ):
         raise ValueError("expected eight daily USD amounts")
     history, today = row[:-1], row[-1]
+    if version == "v3":
+        center = statistics.median(history)
+        # Ratio of the observed increase to the required increase, not a z-score.
+        score = (today - center) / max((V3_MULTIPLIER - 1) * center, .5)
+        return dict(baseline=center, score=score, anomaly=median_alert(center, today, V3_MULTIPLIER))
     if version == "v1":
         center = statistics.mean(history)
         scale = statistics.pstdev(history)

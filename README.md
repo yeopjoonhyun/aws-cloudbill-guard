@@ -1,5 +1,7 @@
 # AWS CloudBill Guard
 
+> **[v3 오탐 개선과 KServe 검증](docs/model-evaluation/v3.md)** · 별도 가상 데이터에서 v1 대비 일별 오탐이 84.2% 줄었습니다. 급증 150건 중 v1은 149건, v3는 146건을 탐지했습니다.
+
 [![CI](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml)
 
 CUR 2.0 형식의 **가짜 청구 데이터**를 MySQL에 적재하고, **SQL 검증 규칙 7개**로 정산 오류와 비용 급증을 찾습니다. 생성기가 데이터에 오류를 심고 **정답지**를 함께 남깁니다. 규칙이 찾은 것을 정답지와 대조해 탐지율과 오탐 수를 숫자로 잽니다.

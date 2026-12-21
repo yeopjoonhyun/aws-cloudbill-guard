@@ -21,6 +21,16 @@ class Lab(unittest.TestCase):
             self.assertFalse(model.predict([0]*7+[.3],v)["anomaly"])
             self.assertTrue(model.predict([10]*7+[20],v)["anomaly"])
 
+    def test_v3_thresholds(self):
+        for history, cost, expected in [
+            ([0]*7, .49, False), ([0]*7, .50, True),
+            ([10]*7, 24.99, False), ([10]*6+[100], 25, True),
+            ([10]*7, 20, False), ([10]*5+[30, 30], 30, True),
+        ]:
+            result = model.predict(history + [cost], "v3")
+            self.assertEqual(result["anomaly"], expected)
+            self.assertEqual(result["score"] >= 1, expected)
+
     def test_invalid(self):
         for x in (True, -1, float("nan"),"4",None):
             with self.assertRaises(ValueError):
@@ -30,7 +40,7 @@ class Lab(unittest.TestCase):
         original = model.VERSION
         self.addCleanup(setattr, model, "VERSION", original)
         observations = []
-        for v in ("v1","v2","v1"):
+        for v in ("v1","v2","v3","v1"):
             model.VERSION = v
             model.counts.clear()
             model.elapsed = 0.
@@ -55,5 +65,5 @@ class Lab(unittest.TestCase):
                 finally:
                     server.shutdown()
                     thread.join()
-        print("v1 -> v2 -> v1:", observations)
-        self.assertEqual(observations,[False,True,False])
+        print("v1 -> v2 -> v3 -> v1:", observations)
+        self.assertEqual(observations,[False,True,True,False])
