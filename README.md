@@ -1,6 +1,6 @@
 # AWS CloudBill Guard
 
-[Phase 1 · 로컬 LLM 실습](docs/local-llm.md)
+> **[로컬 LLM 서빙과 운영 (LLMOps)](docs/local-llm.md)** · Qwen 0.5B를 KServe에 복제본 2개로 띄우고 Argo CD로 배포·롤백합니다. LLM이 쓴 숫자는 SQL 값과 대조해 11월 급증 3건에서 12/12 일치했습니다. 요청 병렬화로 요약 시간을 3.26초에서 2.33초로 줄였고, 1.5B는 검증 결과가 같고 1.85배 느려 0.5B를 유지했습니다. 지표·경보·추적(Prometheus, Alertmanager, Tempo)도 GitOps로 관리합니다.
 > **[v3 오탐 개선과 KServe 검증](docs/model-evaluation/v3.md)** · 별도 가상 데이터에서 v1 대비 일별 오탐이 84.2% 줄었습니다. 급증 150건 중 v1은 149건, v3는 146건을 탐지했습니다.
 
 [![CI](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml)
@@ -96,8 +96,11 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 | DB | MySQL 8.4 |
 | 검증 규칙 | SQL (창 함수, CTE) |
 | 테스트 | JUnit 5, 테스트 전용 DB |
-| AI | Claude API (Anthropic Java SDK, structured outputs) |
-| 예정 | AWS (S3, EC2, RDS, CloudWatch, SNS), Docker, GitHub Actions |
+| AI | Claude API (Anthropic Java SDK, structured outputs), 로컬 LLM Qwen 2.5 (llama.cpp) |
+| 서빙·배포 | K3s, KServe, Argo CD, Helm, Kustomize |
+| 관측 | Prometheus, Grafana, Alertmanager, OpenTelemetry, Tempo |
+| CI | GitHub Actions, Docker, gitleaks |
+| 예정 | AWS (S3, EC2, RDS, CloudWatch, SNS) |
 
 ## 진행 단계
 
@@ -110,7 +113,8 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률, 발견 사항을 성격별로) ([샘플](docs/sample-report-2026-11.md))
 - [x] AI 요약과 검증 (입력 가명 처리, 근거 숫자·날짜 대조, 원본 저장 후 재검증), 실제 호출 3회와 AI가 틀린 사례 기록 ([사례](docs/ai-failure-case.md))
 - [ ] SNS 알림
-- [x] GitHub Actions CI: 푸시마다 테스트 34개(탐지율 회귀 검사 포함), 비밀값 검사(gitleaks), Docker 이미지 빌드
+- [x] 로컬 LLM을 KServe·Argo CD로 서빙, 지표·경보·분산 추적, 요청 병렬화, 모델 크기 비교 ([기록](docs/local-llm.md))
+- [x] GitHub Actions CI: 푸시마다 Java 테스트 41개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 비밀값 검사(gitleaks), Docker 이미지 빌드
 - [ ] EC2·RDS 배포, 배포 자동화, CloudWatch
 
 실제 AWS CUR 파일의 적재와 형식 대조는 보류했습니다. 일정과 진행 기록은 [일정표](docs/timeline.md)에 있습니다.
