@@ -377,3 +377,24 @@ AI 확인: PrometheusRule을 지우자 1초 만에 다시 생성됐다. 삭제 �
 ### cloudbill-lab 앱 OutOfSync 정리
 
 수동 동기화 앱 cloudbill-lab은 b9b8eff 이후 동기화되지 않아 OutOfSync였다. 이후 클러스터에 영향을 주는 변경은 mlops/model.py의 v3 계산 추가와 쓰지 않는 import 삭제뿐이고 운영 서비스는 MODEL_VERSION v1이다. 동기화 전에 math 사용이 없음, cloudbill-v3-eval이 별도 ConfigMap(cloudbill-v3-eval-code)을 씀, mlops 단위 테스트 5건 통과를 확인했다. 고정 시드 입력 200건을 동기화 전후 운영 서비스에 보내 응답 JSON이 완전히 같음을 확인했다(v1, 이상 판정 138건). 이전 코드 ConfigMap은 어떤 Pod도 쓰지 않음을 확인한 뒤 그 리소스만 prune했다. 이후 Argo CD 앱 cloudbill-lab, cloudbill-llm, cloudbill-observability가 모두 Synced·Healthy다. mlops 단위 테스트는 CI에 포함돼 있지 않다.
+
+## Phase 4-3 · KServe에서 0.5B와 1.5B 비교
+
+운영 0.5B(cloudbill-llm)는 그대로 두고 1.5B를 GitOps 밖 실험용 InferenceService cloudbill-llm-15로 띄워 2차 실습의 compareLocal을 그대로 돌렸다. 매니페스트는 llmops/qwen.yaml.in에서 이름과 모델 경로만 바꾼다. 요청·제한(CPU 1/2, 메모리 1Gi/2Gi)은 같다.
+
+```sh
+./scripts/llm-ab.sh deploy    # 1.5B 생성 (SHA-256 확인)
+./scripts/llm-ab.sh compare   # 같은 5개 사례를 번갈아 보내고 kubectl top 출력
+./scripts/llm-ab.sh delete    # 1.5B 삭제
+```
+
+KServe의 llama.cpp는 모델 이름을 /model.gguf처럼 경로와 함께 알려 줘서, compareLocal의 모델 확인을 파일 이름 비교로 바꿨다.
+
+AI 측정 2회 (준비 요청 제외, 사례마다 먼저 호출하는 모델을 번갈아)
+
+| | 검증 통과 | 평균 응답 | 실행 중 메모리 | 메모리 제한 대비 |
+|---|---|---|---|---|
+| 0.5B | 5/5, 5/5 | 1,204 / 1,083 ms | 약 370 Mi (응답한 Pod) | 약 18% |
+| 1.5B | 5/5, 5/5 | 2,214 / 2,014 ms | 약 1,640 Mi | 약 80% |
+
+1.5B는 약 1.85배 느리고 메모리를 약 4.4배 썼으며 검증 결과와 선택한 가설은 0.5B와 모두 같았다. 이 사례들에서는 큰 모델의 이득이 보이지 않아 운영 모델은 0.5B를 유지한다. 1.5B는 메모리 제한 2Gi의 약 80%를 써서 동시 요청이나 긴 입력에서 OOM 위험이 있다. 응답 문구가 선택지로 제한돼 있고 사례가 5개뿐이라 품질 차이를 가려낼 수 있는 실험은 아니다. 로컬 비교(700 / 1,198 ms)보다 둘 다 느린 것은 Pod CPU 제한 2개와 port-forward 경유 때문으로 보이며 원인은 따로 측정하지 않았다. 0.5B 쪽은 port-forward가 한 Pod에만 연결돼 다른 Pod(약 850 Mi)는 요청을 받지 않았다.

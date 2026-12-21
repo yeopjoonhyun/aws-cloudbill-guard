@@ -16,7 +16,8 @@ public class LocalComparison {
             var req = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).build();
             var response = HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString());
             var id = new ObjectMapper().readTree(response.body()).at("/data/0/id").asText();
-            if (!file.equals(id)) throw new IOException(port + " 모델 확인 필요: " + id);
+            // 로컬 서버는 "model.gguf", KServe는 "/model.gguf"처럼 경로를 붙여 알려 주므로 파일 이름만 비교한다
+            if (!file.equals(java.nio.file.Path.of(id).getFileName().toString())) throw new IOException(port + " 모델 확인 필요: " + id);
             LocalSummary.ask(List.of(LocalSummary.sample()), port);
         }
 
