@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudbill-lab
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yeopjoonhyun/aws-cloudbill-guard.git
+    targetRevision: main
+    path: mlops
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudbill-lab
+  syncPolicy:
+    syncOptions: [CreateNamespace=true]
