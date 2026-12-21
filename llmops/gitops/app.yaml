@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: {name: cloudbill-llm}
+spec:
+  sourceRepos: ["git://llm-git.cloudbill-lab.svc.cluster.local/config.git"]
+  destinations: [{namespace: cloudbill-lab, server: "https://kubernetes.default.svc"}]
+  namespaceResourceWhitelist: [{group: serving.kserve.io, kind: InferenceService}]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: cloudbill-llm}
+spec:
+  project: cloudbill-llm
+  source:
+    repoURL: git://llm-git.cloudbill-lab.svc.cluster.local/config.git
+    targetRevision: main
+    path: .
+  destination: {namespace: cloudbill-lab, server: "https://kubernetes.default.svc"}

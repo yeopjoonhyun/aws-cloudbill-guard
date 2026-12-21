@@ -66,17 +66,24 @@ public class AiSummary {
 		String suffix = "";
 		if (from != null) {
 			report = load(from);
+			if ("local".equals(model)) LocalSummary.validate(ctx.findings(), report);
 			suffix = "-reverified"; // 원래 리포트를 덮어쓰지 않는다
 			System.out.println("저장된 응답을 다시 검증합니다 (API 호출 없음): " + from);
 		} else {
-			if (System.getenv("ANTHROPIC_API_KEY") == null) {
-				throw new IllegalStateException("ANTHROPIC_API_KEY 환경변수가 없습니다. --dry-run으로 보낼 내용만 확인할 수 있습니다");
+			if ("local".equals(model)) {
+				report = LocalSummary.ask(ctx.findings());
+				suffix = "-local";
+				save(report, outDir.resolve("ai-raw-" + month + suffix + ".json"));
+			} else {
+				if (System.getenv("ANTHROPIC_API_KEY") == null) {
+					throw new IllegalStateException("ANTHROPIC_API_KEY 환경변수가 없습니다. --dry-run으로 보낼 내용만 확인할 수 있습니다");
+				}
+				report = ask(model, ctx.prompt());
+				// 원본 응답을 남겨 둔다. 검증기를 고쳐도 돈을 다시 쓰지 않고 같은 응답으로 재검증할 수 있다
+				Path raw = outDir.resolve("ai-raw-" + month + ".json");
+				save(report, raw);
+				System.out.println("원본 응답 저장: " + raw);
 			}
-			report = ask(model, ctx.prompt());
-			// 원본 응답을 남겨 둔다. 검증기를 고쳐도 돈을 다시 쓰지 않고 같은 응답으로 재검증할 수 있다
-			Path raw = outDir.resolve("ai-raw-" + month + ".json");
-			save(report, raw);
-			System.out.println("원본 응답 저장: " + raw);
 		}
 		Result result = ClaimVerifier.verify(ctx.findings(), report);
 		Path file = outDir.resolve("ai-summary-" + month + suffix + ".md");

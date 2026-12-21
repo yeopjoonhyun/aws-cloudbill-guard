@@ -1,0 +1,46 @@
+apiVersion: serving.kserve.io/v1beta1
+kind: InferenceService
+metadata:
+  name: cloudbill-llm
+  annotations:
+    serving.kserve.io/deploymentMode: Standard
+    serving.kserve.io/disableIngressCreation: "true"
+spec:
+  predictor:
+    minReplicas: 1
+    maxReplicas: 1
+    automountServiceAccountToken: false
+    containers:
+    - name: kserve-container
+      image: ghcr.io/ggml-org/llama.cpp@sha256:2819eb6e66a3748779389ee00ad9fa3b70671db6f066fa259931b732b5e72c10
+      args: ["-m", "/model.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "2048", "-t", "2", "-ngl", "0", "--metrics"]
+      ports:
+      - containerPort: 8080
+      startupProbe:
+        httpGet: {path: /health, port: 8080}
+        periodSeconds: 3
+        failureThreshold: 40
+      readinessProbe:
+        httpGet: {path: /health, port: 8080}
+        periodSeconds: 5
+        timeoutSeconds: 3
+      livenessProbe:
+        httpGet: {path: /health, port: 8080}
+        periodSeconds: 20
+        timeoutSeconds: 5
+      resources:
+        requests: {cpu: "1", memory: 1Gi}
+        limits: {cpu: "2", memory: 2Gi}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+      - {name: weights, mountPath: /model.gguf, readOnly: true}
+    volumes:
+    - name: weights
+      hostPath:
+        path: "__MODEL_FILE__"
+        type: File

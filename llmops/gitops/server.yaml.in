@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: llm-git}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: llm-git}}
+  template:
+    metadata: {labels: {app: llm-git}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: git
+        image: alpine:3.22
+        command: [sh, -ec, "apk add --no-cache git git-daemon && exec git -c safe.directory=/repo/config.git daemon --user=nobody --group=nobody --reuseaddr --export-all --base-path=/repo /repo/config.git"]
+        volumeMounts: [{name: repo, mountPath: /repo/config.git, readOnly: true}]
+      volumes:
+      - name: repo
+        hostPath: {path: "__REPO__", type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: llm-git}
+spec:
+  selector: {app: llm-git}
+  ports: [{port: 9418}]

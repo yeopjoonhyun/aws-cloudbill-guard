@@ -42,3 +42,28 @@ tasks.register('fakeData', JavaExec) {
 tasks.withType(JavaCompile).configureEach {
 	options.compilerArgs << '-Xlint:deprecation'
 }
+
+tasks.register('localDemo', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.cloudbillguard.ai.LocalSummary'
+    def agent = System.getenv('OTEL_JAVAAGENT') // scripts/llm-trace.sh가 설정. 없으면 추적 없이 실행
+    if (agent) jvmArgs "-javaagent:$agent"
+}
+
+springBoot {
+    mainClass = 'com.cloudbillguard.CloudbillGuardApplication'
+}
+
+tasks.register('compareLocal', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.cloudbillguard.ai.LocalComparison'
+}
+
+tasks.register('failureDemo', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching 'com.cloudbillguard.ai.LocalFailureTest' }
+    outputs.upToDateWhen { false }
+    testLogging { events 'passed', 'failed' }
+}

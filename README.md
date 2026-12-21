@@ -1,5 +1,6 @@
 # AWS CloudBill Guard
 
+[Phase 1 · 로컬 LLM 실습](docs/local-llm.md)
 > **[v3 오탐 개선과 KServe 검증](docs/model-evaluation/v3.md)** · 별도 가상 데이터에서 v1 대비 일별 오탐이 84.2% 줄었습니다. 급증 150건 중 v1은 149건, v3는 146건을 탐지했습니다.
 
 [![CI](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/yeopjoonhyun/aws-cloudbill-guard/actions/workflows/ci.yml)

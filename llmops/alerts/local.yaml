@@ -1,0 +1,101 @@
+apiVersion: v1
+kind: Secret
+metadata: {name: alertmanager-cloudbill}
+stringData:
+  alertmanager.yaml: |
+    route:
+      receiver: discard
+      group_by: [alertname, namespace]
+      group_wait: 1s
+      group_interval: 5s
+      repeat_interval: 1h
+      routes:
+      - matchers: ['team="cloudbill-llm"']
+        receiver: local
+    receivers:
+    - name: discard
+    - name: local
+      webhook_configs:
+      - url: http://cloudbill-notify.monitoring.svc:8080/
+        send_resolved: true
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata: {name: cloudbill}
+spec:
+  replicas: 1
+  resources:
+    requests: {memory: 64Mi, cpu: 10m}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloudbill-alertmanager}
+spec:
+  selector: {alertmanager: cloudbill}
+  ports: [{name: web, port: 9093, targetPort: 9093}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: cloudbill-llm, labels: {release: lab}}
+spec:
+  groups:
+  - name: cloudbill.llm
+    interval: 5s
+    rules:
+    - alert: CloudBillLLMScrapeLoss
+      expr: (sum(up{namespace="cloudbill-lab",service="cloudbill-llm-metrics"}) or vector(0)) < 2
+      for: 1m
+      labels: {team: cloudbill-llm, severity: warning}
+      annotations: {summary: "LLM 수집 정상 대상이 1분간 2개 미만"}
+    - alert: CloudBillLLMQueue
+      expr: sum(llamacpp:requests_deferred{namespace="cloudbill-lab",service="cloudbill-llm-metrics"}) > 0
+      for: 30s
+      labels: {team: cloudbill-llm, severity: warning}
+      annotations: {summary: "LLM 대기 요청이 30초간 지속"}
+    - alert: CloudBillLLMDrill
+      expr: kube_configmap_info{namespace="cloudbill-lab",configmap="llm-alert-drill"} == 1
+      for: 5s
+      labels: {team: cloudbill-llm, severity: test}
+      annotations: {summary: "로컬 경보 전달 실습"}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: cloudbill-notify}
+spec:
+  selector: {app: cloudbill-notify}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: cloudbill-notify}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cloudbill-notify}}
+  template:
+    metadata: {labels: {app: cloudbill-notify}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: receiver
+        image: python:3.12-slim
+        imagePullPolicy: IfNotPresent
+        securityContext: {runAsUser: 10001, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 100m, memory: 96Mi}
+        command:
+        - python
+        - -u
+        - -c
+        - |
+          import json, http.server
+          class Receiver(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  n = int(self.headers.get('Content-Length',0))
+                  if not 0 < n <= 1048576:
+                      return self.send_error(400)
+                  for item in json.loads(self.rfile.read(n))['alerts']:
+                      print(item['status'],item['labels']['alertname'],item['startsAt'])
+                  self.send_response(200)
+                  self.end_headers()
+          http.server.ThreadingHTTPServer(('',8080), Receiver).serve_forever()

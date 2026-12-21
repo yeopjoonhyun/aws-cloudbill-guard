@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloudbill-llm-metrics
+  labels: {app: cloudbill-llm-metrics}
+spec:
+  selector:
+    serving.kserve.io/inferenceservice: cloudbill-llm
+  ports:
+  - {name: metrics, port: 8080, targetPort: 8080}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudbill-llm
+spec:
+  selector:
+    matchLabels: {app: cloudbill-llm-metrics}
+  endpoints:
+  - {port: metrics, path: /metrics, interval: 5s, scrapeTimeout: 3s}
