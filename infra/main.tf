@@ -1,4 +1,5 @@
 # 4-3 AWS 배포 자원: EC2 t4g.small(배치 실행) + RDS db.t4g.micro(MySQL). 시드니 리전.
+#   echo 'alert_email = "받을 메일 주소"' > terraform.tfvars   # 경보 메일 주소. 공개 저장소라 이 파일은 커밋하지 않는다 (.gitignore)
 #   cd infra && terraform init && terraform plan     # 무엇이 생길지 미리 보기 (비용 0)
 #   terraform apply                                  # 실제 생성 (12/27)
 #   gh variable set AWS_DEPLOY_ROLE_ARN --body "$(terraform output -raw deploy_role_arn)"   # CI 배포 켜기
@@ -180,7 +181,9 @@ resource "aws_instance" "app" {
     export DB_PASSWORD=$(aws secretsmanager get-secret-value --region ap-southeast-2 \
       --secret-id '${aws_db_instance.db.master_user_secret[0].secret_arn}' --query SecretString --output text \
       | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
+    # 로그는 화면에도 나오고 CloudWatch 로그 그룹에도 쌓인다 (alerts.tf의 경보가 여기를 본다)
     exec docker run --rm -e DB_PASSWORD -e DB_USERNAME=cloudbill \
+      --log-driver awslogs --log-opt awslogs-region=ap-southeast-2 --log-opt awslogs-group=${aws_cloudwatch_log_group.app.name} \
       -e DB_URL='jdbc:mysql://${aws_db_instance.db.address}:3306/cloudbill?rewriteBatchedStatements=true' \
       cloudbill-guard:latest "$@"
     SH
