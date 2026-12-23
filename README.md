@@ -11,7 +11,8 @@ CUR 2.0 형식의 **가짜 청구 데이터**를 MySQL에 적재하고, **SQL �
 | **모델 교체와 롤백** | Argo CD로 KServe의 Qwen 모델을 0.5B → 1.5B → 0.5B로 전환. 전환할 때마다 청구 금액 검증 통과 (직접 실행) | [전환 과정](docs/local-llm.md#phase-2-4--argo-cd로-모델-배포와-롤백) |
 | **파드 교체 중 응답** | 복제본 2개 중 하나를 교체하며 보낸 추론 요청 **18/18 성공** (직접 실행) | [실행 결과](docs/local-llm.md#phase-2-3--복제본-두-개로-pod-교체-중-요청-확인) |
 | **모델 크기 비교** | 0.5B와 1.5B의 검증 결과가 같고 1.5B가 1.85배 느려 0.5B 유지 | [비교 기록](docs/local-llm.md#phase-4-3--kserve에서-05b와-15b-비교) |
-| **LLM 요약 검증** | 11월 급증 3건의 숫자를 SQL 값과 대조해 12/12 일치. 요청 병렬화로 3.26초 → 2.33초 | [병렬화 측정](docs/local-llm.md#phase-4-1--llm-요청-병렬화) |
+| **LLM 요약 검증** | 11월 급증 3건의 숫자를 SQL 값과 대조해 12/12 일치. 요청을 하나씩 보내던 방식에서 2건씩 Pod 2대로 나눠 3.26초 → 2.33초 | [병렬화 측정](docs/local-llm.md#phase-4-1--llm-요청-병렬화) |
+| **LLM 요청 추적** | OpenTelemetry로 전체 시간의 95% 이상이 LLM 응답 대기임을 확인. 2건씩 동시에 보낼 때 Pod 1대 3.2초 → 2대 2.5초 (직접 실행) | [직접 측정](docs/local-llm.md#사용자-직접-측정-2026-12-23) |
 | **지표·경보·추적** | Prometheus 수집, Alertmanager 경보, Tempo 추적 설정을 Argo CD로 관리 | [GitOps 구성](docs/local-llm.md#phase-4-2--모니터링-설정-gitops화) |
 | **비용 급증 오탐** | 가상 데이터 50세트에서 v1 대비 v3의 일별 오탐 1,073건 → 170건(84.2% 감소). 급증 150건 중 첫날 탐지는 149건 → 143건이라 v1을 기본값으로 유지 | [v3 평가](docs/model-evaluation/v3.md) · [v1·v2 비교](docs/model-evaluation/README.md) |
 | **통계 모델 서빙** | 로컬 K3s에서 v1 → v2 → v1 전환. 정상 요청 120건은 HTTP 200, 잘못된 입력 4건은 HTTP 400 | [KServe 검증](docs/kserve/README.md) · [실행 방법](mlops/README.md) |
