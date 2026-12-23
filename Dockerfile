@@ -15,7 +15,8 @@ RUN ./gradlew --no-daemon -q bootJar
 # 2단계: 실행 (JRE만, 관리자가 아닌 사용자로)
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --system --no-create-home app
+# data/는 가짜 CSV와 리포트를 쓰는 곳. 볼륨을 붙이면 이 소유자가 그대로 이어진다
+RUN useradd --system --no-create-home app && mkdir data && chown app data
 COPY --from=build /app/build/libs/cloudbill-guard-0.0.1-SNAPSHOT.jar app.jar
 USER app
 ENTRYPOINT ["java", "-jar", "app.jar"]

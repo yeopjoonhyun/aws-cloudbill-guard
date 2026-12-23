@@ -87,7 +87,7 @@ resource "aws_db_instance" "db" {
   vpc_security_group_ids      = [aws_security_group.db.id]
   publicly_accessible         = false
   multi_az                    = false
-  backup_retention_period     = 0    # 4일 실습용: 자동 백업 끔
+  backup_retention_period     = 0    # 2일 실습용: 자동 백업 끔
   skip_final_snapshot         = true # destroy 때 스냅숏을 남기지 않는다 (남으면 계속 과금)
   deletion_protection         = false
   apply_immediately           = true
@@ -182,7 +182,8 @@ resource "aws_instance" "app" {
       --secret-id '${aws_db_instance.db.master_user_secret[0].secret_arn}' --query SecretString --output text \
       | python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])')
     # 로그는 화면에도 나오고 CloudWatch 로그 그룹에도 쌓인다 (alerts.tf의 경보가 여기를 본다)
-    exec docker run --rm -e DB_PASSWORD -e DB_USERNAME=cloudbill \
+    # cloudbill-data 볼륨: 컨테이너가 끝나도 가짜 CSV와 리포트가 남는다
+    exec docker run --rm -v cloudbill-data:/app/data -e DB_PASSWORD -e DB_USERNAME=cloudbill \
       --log-driver awslogs --log-opt awslogs-region=ap-southeast-2 --log-opt awslogs-group=${aws_cloudwatch_log_group.app.name} \
       -e DB_URL='jdbc:mysql://${aws_db_instance.db.address}:3306/cloudbill?rewriteBatchedStatements=true' \
       cloudbill-guard:latest "$@"

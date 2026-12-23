@@ -1,6 +1,7 @@
 package com.cloudbillguard;
 
 import com.cloudbillguard.ai.AiSummary;
+import com.cloudbillguard.fakedata.FakeDataGenerator;
 import com.cloudbillguard.ingest.CsvLoader;
 import com.cloudbillguard.report.MonthlyReport;
 import com.cloudbillguard.validation.Scorer;
@@ -24,6 +25,7 @@ public class CloudbillGuardApplication {
 	/**
 	 * 명령 예:
 	 *   ./gradlew bootRun                                     DB 연결만 확인
+	 *   ./gradlew bootRun --args="fake-data --seed 42"        data/에 가짜 CSV 5개 생성 (Gradle이 없는 컨테이너용, 로컬은 ./gradlew fakeData)
 	 *   ./gradlew bootRun --args="load-fake --seed 42"        data/의 가짜 데이터 5개 적재
 	 *   ./gradlew bootRun --args="load-cur 경로/파일.csv.gz"   실제 CUR 파일 하나 적재
 	 *   ./gradlew bootRun --args="validate"                   검증 규칙 전부 실행
@@ -39,6 +41,7 @@ public class CloudbillGuardApplication {
 			if (args.length == 0) return;
 			List<String> a = List.of(args);
 			switch (args[0]) {
+				case "fake-data" -> FakeDataGenerator.main(a.subList(1, a.size()).toArray(String[]::new));
 				case "load-fake" -> loader.loadFake(Path.of(option(a, "--dir", "data")), Long.parseLong(option(a, "--seed", "42")));
 				case "load-cur" -> loader.loadCur(Path.of(args[1]));
 				case "validate" -> validator.validate();
@@ -53,7 +56,7 @@ public class CloudbillGuardApplication {
 					scorer.run(Long.parseLong(seeds[0]), Long.parseLong(seeds[seeds.length - 1]),
 							Integer.parseInt(option(a, "--accounts", "5")));
 				}
-				default -> throw new IllegalArgumentException("모르는 명령: " + args[0] + " (load-fake, load-cur, validate, report, ai-summary, score 중 하나)");
+				default -> throw new IllegalArgumentException("모르는 명령: " + args[0] + " (fake-data, load-fake, load-cur, validate, report, ai-summary, score 중 하나)");
 			}
 		};
 	}

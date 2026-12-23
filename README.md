@@ -138,7 +138,7 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="ai-summary --month 2026-11 --from data/reports/ai-raw-2026-11.json"  # 저장한 응답 다시 검증 (호출 없음)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
-./gradlew test                                             # 테스트 34개 (테스트 전용 DB cloudbill_test 사용, 탐지율 회귀 검사 포함)
+./gradlew test                                             # 테스트 41개 (테스트 전용 DB cloudbill_test 사용, 탐지율 회귀 검사 포함)
 ```
 
 ## 폴더 구조
