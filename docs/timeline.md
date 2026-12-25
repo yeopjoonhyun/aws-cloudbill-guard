@@ -43,8 +43,9 @@
 | 12/22 (화) | 아키텍처 그림에 KServe·Argo CD·LLM 반영, 4-3 Terraform 작성 (`infra/main.tf`) | 없음 | ✅ 12/21에 앞당겨 끝냄. `terraform plan` 9개 생성 · 오류 0 |
 | 12/23 (수) | 4-2 배포 단계(테스트 통과 시 배포) 작성 (`terraform plan`은 12/21에 확인) | 없음 | ✅ 12/21에 앞당겨 끝냄. CI `deploy` 작업 + `scripts/deploy.sh`, 저장소 변수가 없어 지금은 건너뜀. 12/22: ARM(이 맥)에서 이미지 빌드 54초 성공, 실행·실패 로그 확인. 12/23: 시연 리허설로 컨테이너의 가짜 데이터 생성·리포트 저장 실패를 찾아 수정, [순서표와 대본](demo-script.md) 작성 |
 | 12/24 ~ 12/26 | 여유. 직접 확인 안 한 실습 4개(`llm-trace.sh sql`, `sql-both`, 자동 복구, `llm-ab.sh compare`) | 없음 | ✅ 12/22에 사용자 요청으로 AI가 대신 실행. 결과는 `local-llm.md` 재확인 절 |
+| 12/25 (금) | 배포 사전 점검 (요금 없음) | 없음 | ✅ `terraform plan` 17개 생성 · 오류 0 (`alert_email`은 커밋하지 않는 `terraform.tfvars`에 넣는다). 기록 없이 만들어져 있던 CloudFormation 예약(12/27 09:00 EC2+RDS 자동 생성, 12/28 자동 삭제)을 발견해 지웠다. 둘 다 실행되면 서버·DB가 두 벌이 된다. 배포는 Terraform으로만 한다. Slack 경보 전달 스택 `cloudbill-watch`는 Terraform 경보(`cloudbill-run-failed`)도 전달하므로 남긴다 |
 | 12/27 (일) | 4-3 EC2(`t4g.small`) + RDS(`db.t4g.micro`) 생성·배포, 4-4 CloudWatch 경보(SNS 이메일, 3-4 포함) | 시작 | ⬜ 경보 Terraform(`infra/alerts.tf`)은 12/22에 미리 작성, `plan` 17개 생성 · 오류 0. 당일은 `apply`, 구독 확인 메일 클릭, 일부러 실패시켜 메일 수신 확인 |
-| 12/28 (월) | 4-6 시연 영상, 4-5 README 최종 수치, **리소스 삭제와 0개 확인** (`scripts/aws-leftovers.sh`, 12/22 기준값 모두 0개) | 종료 | ⬜ |
+| 12/28 (월) | 4-6 시연 영상, 4-5 README 최종 수치, **리소스 삭제와 0개 확인** (`scripts/aws-leftovers.sh`, 12/22 기준값 모두 0개) | 종료 | ⬜ 0개 확인에서 `cloudbill-watch`(SNS 주제, 람다, 역할)는 일부러 남긴 것이라 제외한다 |
 
 ## 기한이 있는 것
 - **Claude API 키 만료: 2026-12-29.** 종료일(12/28) 다음 날이라 이번 범위에는 영향이 없다. 이후 다시 호출하려면 새 키가 필요하다
