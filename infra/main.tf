@@ -216,7 +216,7 @@ resource "aws_iam_role" "deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${local.repo}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "repo:yeopjoonhyun@220882173/aws-cloudbill-guard@1475567006:ref:refs/heads/main"
         }
       }
     }]
