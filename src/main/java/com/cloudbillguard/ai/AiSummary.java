@@ -21,18 +21,11 @@ import java.nio.file.Path;
 import java.time.YearMonth;
 import org.springframework.stereotype.Component;
 
-/**
- * 비용 급증마다 Claude에게 원인 후보와 확인할 항목을 묻고, 응답을 SQL 값과 대조한 뒤 리포트로 쓴다.
- * 실행: ./gradlew bootRun --args="ai-summary --month 2026-11"            (ANTHROPIC_API_KEY 필요, 요금 발생)
- *       ./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  (호출하지 않고 보낼 내용만 출력)
- *       --model claude-sonnet-5-5 처럼 모델을 바꿔 통과율을 비교할 수 있다
- *       --from data/reports/ai-raw-2026-11.json  저장해 둔 응답을 API 호출 없이 다시 검증 (검증기를 고쳤을 때)
- * 비용을 최소로 하려고: 가장 싼 Haiku 5.5, 생각하기(thinking) 끔, 출력 4,000토큰 상한, 급증 최대 10건 (docs/cost.md)
- */
+/** 기본 경로는 Muse → Qwen3.6 → SQL. Claude는 --model claude-... 로 명시한다. */
 @Component
 public class AiSummary {
 
-	public static final String DEFAULT_MODEL = "claude-haiku-5-5";
+	public static final String DEFAULT_MODEL = "auto";
 	static final long MAX_OUTPUT_TOKENS = 4000; // 한 번 호출로 나갈 수 있는 출력 요금의 상한
 	static final int MAX_FINDINGS = 10;        // 데이터가 커져도 요청이 커지지 않게 금액이 큰 급증만
 
@@ -57,22 +50,40 @@ public class AiSummary {
 			System.out.println(month + "에는 비용 급증이 없습니다.");
 			return;
 		}
+		boolean auto = DEFAULT_MODEL.equals(model);
+		boolean local = "muse".equals(model) || "local".equals(model);
 		if (dryRun) {
+			if (auto || local) {
+				System.out.println("요약 경로 " + (auto ? "Muse → Qwen3.6 → SQL" : model) + " (호출 없음)");
+				ctx.findings().forEach(f -> System.out.println(f.alias() + " " + f.service() + " " + f.date()
+						+ " 그날 비용 " + f.facts().get("그날 비용") + " 직전 평균 " + f.facts().get("직전 7일 평균")));
+				return;
+			}
 			System.out.println("=== 시스템 지시 ===\n" + SYSTEM + "\n\n=== 보낼 내용 (API는 호출하지 않음) ===\n" + ctx.prompt());
 			return;
 		}
 		Files.createDirectories(outDir);
 		AiReport report;
 		String suffix = "";
+		String source = model;
 		if (from != null) {
 			report = load(from);
-			if ("local".equals(model)) LocalSummary.validate(ctx.findings(), report);
-			suffix = "-reverified"; // 원래 리포트를 덮어쓰지 않는다
+			if (local || (auto && from.getFileName().toString().endsWith("-auto.json")))
+				LocalSummary.validate(ctx.findings(), report);
+			if (auto) source = "저장본";
+			suffix = "muse".equals(model) ? "-muse-reverified" : "-reverified"; // 원래 리포트를 덮어쓰지 않는다
 			System.out.println("저장된 응답을 다시 검증합니다 (API 호출 없음): " + from);
 		} else {
-			if ("local".equals(model)) {
-				report = LocalSummary.ask(ctx.findings());
-				suffix = "-local";
+			if (auto) {
+				var outcome = SummaryFallback.run(ctx.findings());
+				report = outcome.report();
+				source = outcome.source();
+				suffix = "-auto";
+				System.out.println("최종 요약 경로 " + source);
+				save(report, outDir.resolve("ai-raw-" + month + suffix + ".json"));
+			} else if (local) {
+				report = "muse".equals(model) ? LocalSummary.ask(ctx.findings(), LocalSummary.MUSE_PORT) : LocalSummary.ask(ctx.findings());
+				suffix = "-" + model;
 				save(report, outDir.resolve("ai-raw-" + month + suffix + ".json"));
 			} else {
 				if (System.getenv("ANTHROPIC_API_KEY") == null) {
@@ -87,7 +98,7 @@ public class AiSummary {
 		}
 		Result result = ClaimVerifier.verify(ctx.findings(), report);
 		Path file = outDir.resolve("ai-summary-" + month + suffix + ".md");
-		Files.writeString(file, markdown(month, model, result), StandardCharsets.UTF_8);
+		Files.writeString(file, markdown(month, source, result), StandardCharsets.UTF_8);
 		System.out.printf("AI 요약 작성: %s (항목 통과 %d/%d, 숫자·이름 대조 %d/%d)%n",
 				file, result.passedItems(), result.items().size(), result.claimsOk(), result.claims());
 	}
@@ -132,10 +143,15 @@ public class AiSummary {
 
 	static String markdown(YearMonth month, String model, Result r) {
 		StringBuilder md = new StringBuilder("# ").append(month).append(" 비용 급증 AI 요약\n\n");
-		md.append("모델 `").append(model).append("`의 응답을 데이터베이스 값과 대조했습니다. ")
+		md.append(switch (model) {
+			case "sql" -> "Muse와 Qwen3.6 실패로 SQL 조회 결과에서 직접 생성했습니다. ";
+			case "qwen3.6" -> "Muse 실패 후 Qwen3.6 35B-A3B 응답을 검증했습니다. ";
+			case "저장본" -> "저장된 응답을 데이터베이스 값과 대조했습니다. ";
+			default -> "모델 `" + model + "`의 응답을 데이터베이스 값과 대조했습니다. ";
+		})
 				.append("**항목 통과 ").append(r.passedItems()).append("/").append(r.items().size())
 				.append(", 숫자·이름 대조 ").append(r.claimsOk()).append("/").append(r.claims()).append("**\n\n");
-		md.append("고객 가명은 이 리포트에서만 실제 계정과 함께 보입니다. AI에는 가명만 보냈습니다.\n");
+		md.append("고객 가명은 이 리포트에서만 실제 계정과 함께 보입니다. 모델 호출 시에는 가명만 사용합니다.\n");
 
 		md.append("\n## 검증 통과\n");
 		r.items().stream().filter(ItemResult::passed).forEach(i -> item(md, i));

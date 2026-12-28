@@ -71,3 +71,8 @@ tasks.register('failureDemo', Test) {
     outputs.upToDateWhen { false }
     testLogging { events 'passed', 'failed' }
 }
+
+tasks.register('summaryCases', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.cloudbillguard.ai.SummaryCases'
+}

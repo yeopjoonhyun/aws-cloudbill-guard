@@ -78,7 +78,10 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 
 ## AI 요약과 SQL 대조 검증
 
-비용 급증(A1)마다 Claude(`claude-haiku-5-5`, 비용을 줄이려고 가장 싼 모델에 생각하기를 끄고 사용)에게 원인 후보와 확인할 항목을 묻고, **응답을 믿지 않고 데이터베이스 값과 하나씩 대조**합니다. 청구 오류 규칙(R0~R5)은 원인이 규칙 자체라 AI에 보내지 않습니다.
+비용 급증(A1)은 기본적으로 Muse Glimmer 1.5 30B가 요약합니다. 연결 오류, 시간 초과, JSON 오류 또는 검증 실패 시 전체 목록을 Qwen3.6 35B-A3B로 다시 처리합니다. 두 모델이 모두 실패하면 SQL 조회 결과에서 비용과 날짜를 가져와 원인을 미확인으로 표시합니다. DB 조회나 파일 저장 오류는 호출자에게 전달합니다. 청구 오류 규칙(R0~R5)은 AI에 보내지 않습니다.
+
+- 로컬 모델에는 고객 가명, 서비스, 날짜, 그날 비용과 직전 7일 평균을 보냅니다. `--dry-run`으로 입력을 확인할 수 있습니다.
+- 아래 Claude 실험은 `--model claude-haiku-5-5`를 명시한 경우에 해당합니다. 외부 API 키와 비용이 필요합니다.
 
 - **보내는 것**: 급증마다 그날 비용, 직전 7일 평균, 증가액, 리소스 수, 앞뒤 10일 일별 비용. 계정은 `고객-1` 같은 가명으로 바꾸고, 계정 번호가 들어 있는 리소스 ID는 보내지 않습니다 (`--dry-run`으로 보낼 내용을 그대로 확인할 수 있습니다)
 - **응답 형식**: 구조화 출력(structured outputs)으로 JSON 모양을 강제합니다. 근거로 쓴 숫자는 받은 이름과 값 그대로 `evidence`에 적게 하고, 문장 안에는 숫자를 쓰지 않게 합니다. 그래야 AI가 말한 숫자를 빠짐없이 기계적으로 대조할 수 있습니다
@@ -102,7 +105,7 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 | DB | MySQL 8.4 |
 | 검증 규칙 | SQL (창 함수, CTE) |
 | 테스트 | JUnit 5, 테스트 전용 DB |
-| AI | Claude API (Anthropic Java SDK, structured outputs), 로컬 LLM Qwen 2.5 (llama.cpp) |
+| AI | Muse (llama.cpp), Qwen3.6 (Ollama), SQL, 선택형 Claude API 및 Qwen 2.5 |
 | 서빙·배포 | K3s, KServe, Argo CD, Helm, Kustomize |
 | 관측 | Prometheus, Grafana, Alertmanager, OpenTelemetry, Tempo |
 | CI | GitHub Actions, Docker, gitleaks |
@@ -140,7 +143,7 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="validate"                        # 검증 규칙 7개 실행
 ./gradlew bootRun --args="report --month 2026-11"          # 월별 리포트 (data/reports/)
 ./gradlew bootRun --args="ai-summary --month 2026-11 --dry-run"  # AI에 보낼 내용 확인 (호출 안 함)
-./gradlew bootRun --args="ai-summary --month 2026-11"      # AI 요약 + 검증 (ANTHROPIC_API_KEY 필요, 1회 약 0.001달러)
+./gradlew bootRun --args="ai-summary --month 2026-11"      # 기본 자동 전환 경로, 외부 API 호출 없음
 ./gradlew bootRun --args="ai-summary --month 2026-11 --from data/reports/ai-raw-2026-11.json"  # 저장한 응답 다시 검증 (호출 없음)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
@@ -154,7 +157,7 @@ src/main/java/.../fakedata/    # 가짜 CUR 데이터와 정답지 생성기
 src/main/java/.../ingest/      # CSV 적재기
 src/main/java/.../validation/  # 규칙 실행기(Validator), 채점기(Scorer)
 src/main/java/.../report/      # 월별 리포트
-src/main/java/.../ai/          # AI 입력(가명 처리), Claude 호출, 응답 검증기
+src/main/java/.../ai/          # AI 입력(가명 처리), 모델 전환, 응답 검증기
 src/main/resources/rules/      # 검증 규칙 SQL 7개
 src/main/resources/schema.sql  # 테이블 정의 (앱 시작 시 생성)
 scripts/                       # 로컬 DB 준비 스크립트
@@ -178,3 +181,67 @@ Claude API는 최소 금액 5달러를 충전했고, 실제로 쓴 것은 3회 �
 - **테스트는 전용 DB 사용**: 테스트가 개발용 데이터를 덮어써서 검증 결과가 정답지와 안 맞아 보이는 문제를 겪고 분리했습니다
 
 **이 저장소의 청구 데이터는 모두 가짜입니다.** 실제 AWS CUR 2.0과 같은 열 이름을 쓰지만 계정, 리소스, 단가는 지어낸 값입니다.
+
+## Muse Glimmer 1.5 30B 로컬 요약
+
+Java 21과 llama-server가 필요합니다. 기본 모델 파일은
+`~/Models/muse-bench/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf`입니다.
+다른 위치에 설치했다면 환경변수 `MUSE_GGUF`에 절대 경로를 지정하세요.
+
+```bash
+./scripts/muse-demo.sh sample       # DB 없이 한 건 검증
+./scripts/muse-demo.sh              # 로컬 MySQL의 2026-11 샘플 요약과 대조
+./scripts/local-sql-demo.sh muse-replay  # 저장된 JSON을 DB와 다시 대조
+```
+
+기본 실행은 `./scripts/muse-demo.sh` 또는 `./scripts/local-sql-demo.sh auto`입니다.
+`ai-summary`도 모델 옵션이 없으면 같은 순서로 전환합니다.
+127.0.0.1:18085에 기존 Muse 서버가 있으면 재사용합니다. 없으면 llama-server를 시작하고 완료 또는 전환 시 직접 시작한 프로세스만 종료합니다.
+Qwen3.6은 로컬 Ollama에 `qwen3.6:35b-a3b`가 설치돼 있어야 합니다. 기본 포트는 11434이며 `CLOUDBILL_OLLAMA_PORT`로 변경합니다.
+Muse 준비 대기는 최대 약 90초이며 HTTP 요청별 제한은 Muse 60초, Ollama 90초입니다. 여러 건이면 총 시간은 더 길어질 수 있습니다.
+자동 실행 결과는 `data/reports/ai-raw-YYYY-MM-auto.json` 및 `ai-summary-YYYY-MM-auto.md`입니다. 실제 사용 경로는 콘솔과 Markdown에 표시됩니다.
+`--from`은 재추론 없이 저장본을 검증합니다. `./scripts/muse-demo.sh sql`은 Muse 단독 테스트입니다.
+SQL 실행은 기존 local-sql-demo.sh와 같은 DB 설정이 필요합니다.
+서버가 이미 실행 중이면 `./scripts/local-sql-demo.sh muse`를 사용하세요.
+다른 달은 서버 실행 중에 DB 설정 후 `./gradlew bootRun --args="ai-summary --month 2026-11 --model muse"`에서 월을 바꿉니다.
+`--model muse`는 외부 API를 호출하지 않으며 검증한 결과를
+`data/reports/ai-raw-YYYY-MM-muse.json`과 `ai-summary-YYYY-MM-muse.md`로 저장합니다.
+기존 로컬 모델은 `--model local`로 선택합니다. 명시적인 `--model muse`와 `--model local`은 단일 모델 검증을 위해 자동 전환하지 않습니다.
+
+### Prometheus와 Grafana에서 자동 전환 확인
+
+Colima cloudbill 프로필의 기존 모니터링 스택을 사용한다. 프로젝트 경로를 호스트와 VM에서 공유해야 한다. 호스트별 경로 때문에 기존 Argo CD 리소스와 분리해 설치한다.
+
+```bash
+./scripts/fallback-monitor.sh
+kubectl --context colima-cloudbill -n monitoring port-forward svc/lab-grafana 13031:80
+```
+
+[CloudBill Guard · Fallback](http://127.0.0.1:13031/d/cloudbill-fallback/cloudbill-guard-c2b7-fallback)에서 live는 일반 실행, drill은 CLOUDBILL_DRILL=1로 구분한 실험이다. 이 변수는 지표만 분리하며 장애를 만들지는 않는다. 첫 실행 전에는 해당 모드에 데이터가 없다.
+
+- 자동 경로에서 보고서 한 묶음을 모델별 한 번의 시도로 센다. Muse에서 SQL까지 내려가면 전환 두 번이다. 평균 시간은 서버 준비와 실패를 포함한 시도별 누적 평균이다.
+- 검증 실패율은 JSON 형식 또는 내용 대조 실패 횟수를 전체 시도 횟수로 나눈 값이다. 연결과 시간 초과는 error, 검증 실패는 invalid로 구분한다. 환각률을 뜻하지 않는다.
+- 마지막 선택과 누적값은 경로 결정 시 data/fallback-metrics 아래에 저장한다. 고객, 금액, 오류 본문은 기록하지 않는다. 파일을 지우면 누적값이 초기화된다. 보고서 파일 저장 성공 여부는 별도로 확인한다.
+- 수집 상태는 5초 주기의 exporter 연결 상태이다. 작업 자체가 최근 실행됐는지는 마지막 실행 이후 패널에서 확인한다.
+
+### Alertmanager와 Mac 알림 센터
+
+`./scripts/fallback-monitor.sh` 실행 후 Mac에서 `python3 scripts/fallback-notify.py install`로 로그인 사용자용 LaunchAgent를 설치한다. 기존 Alertmanager의 cloudbill-notify 수신 로그를 15초 간격으로 확인하고 발생과 해제를 알린다. 알림 허용과 집중 모드 설정에 따라 배너가 표시되지 않을 수 있다.
+
+- 일반 실행의 마지막 선택이 Qwen3.6이면 경고, SQL이면 심각 경보다. 다음 실행에서 경로가 바뀌면 이전 경보가 해제된다. 경보 해제가 반드시 Muse 복구를 의미하지는 않는다.
+- 최근 15분간 수집한 전체 시도 증가분 중 검증 실패가 20% 이상이면 경고한다. 최초 수집 이전의 실패는 증가분에 포함되지 않는다.
+- 수집기 연결이 1분간 없으면 심각 경보다. drill 지표는 모델 경보에서 제외한다.
+- `./scripts/llm-alert.sh fallback`은 전용 테스트 경보를 발생시키고 해제한다. `./scripts/llm-alert.sh status`로 수신 로그를 확인한다.
+- Mac 전달 기록은 `~/Library/Application Support/local.cloudbill.fallback-notify/events.log`에 남는다. `python3 scripts/fallback-notify.py remove`로 자동 알림을 중지하고 로그인 등록을 해제한다.
+
+Mac 로그인과 Colima 모니터링 스택이 필요하다. 최근 1시간 이내 수신 로그 최대 500줄을 조회하므로 클러스터 전체 장애나 장시간 오프라인 상태에서는 알림이 누락될 수 있다.
+
+### Slack 알림 추가
+
+Mac의 기존 Fallback 알림 에이전트가 같은 Alertmanager 수신 기록을 Slack에도 전달한다. 전송 대상은 Incoming Webhook을 발급할 때 선택한 채널이다.
+
+1. 프로젝트 루트에서 `python3 scripts/fallback-notify.py slack`을 실행하고 숨김 입력란에 웹훅 주소를 붙여 넣는다. Slack이 연결 테스트 메시지를 수락하면 로그인 에이전트를 등록한다.
+2. `./scripts/llm-alert.sh fallback`으로 발생과 해제 두 메시지를 확인한다.
+3. Slack만 해제하려면 `python3 scripts/fallback-notify.py slack-remove`를 실행한다.
+
+웹훅은 Mac의 `~/Library/Application Support/local.cloudbill.fallback-notify/slack.json`에 소유자 전용 권한으로 저장한다. 파일 내용은 암호화되지 않는다. Git과 채팅에 공유하지 않는다. 개별 전송 성공 시에만 Slack 처리 위치를 갱신한다. 수신기 로그 보존과 Mac 로그인 조건은 위와 같다.

@@ -30,7 +30,7 @@ public class CloudbillGuardApplication {
 	 *   ./gradlew bootRun --args="load-cur 경로/파일.csv.gz"   실제 CUR 파일 하나 적재
 	 *   ./gradlew bootRun --args="validate"                   검증 규칙 전부 실행
 	 *   ./gradlew bootRun --args="report --month 2026-10"     월별 리포트 (data/reports/, --month를 빼면 가장 최근 달)
-	 *   ./gradlew bootRun --args="ai-summary --month 2026-11"  비용 급증 AI 요약 + SQL 대조 (ANTHROPIC_API_KEY 필요, --dry-run이면 보낼 내용만)
+	 *   ./gradlew bootRun --args="ai-summary --month 2026-11"  비용 급증 AI 요약 + SQL 대조 (Muse → Qwen3.6 → SQL, --dry-run이면 입력만)
 	 *   ./gradlew bootRun --args="score --seeds 41-60"        가짜 데이터로 탐지율·처리 시간 측정 (--accounts 50 으로 규모 변경)
 	 */
 	@Bean

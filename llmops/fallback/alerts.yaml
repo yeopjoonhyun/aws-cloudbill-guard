@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: {name: cloudbill-fallback, labels: {release: lab}}
+spec:
+  groups:
+  - name: cloudbill.fallback
+    interval: 5s
+    rules:
+    - alert: CloudBillFallbackQwen
+      expr: max(cloudbill_fallback_last_source{service="cloudbill-fallback",mode="live",model="qwen3.6"}) == 1
+      labels: {team: cloudbill-llm, severity: warning}
+      annotations: {summary: "Muse 실패 후 Qwen3.6 사용"}
+    - alert: CloudBillFallbackSQL
+      expr: max(cloudbill_fallback_last_source{service="cloudbill-fallback",mode="live",model="sql"}) == 1
+      labels: {team: cloudbill-llm, severity: critical}
+      annotations: {summary: "두 모델 실패로 SQL 요약 사용"}
+    - alert: CloudBillFallbackInvalid
+      expr: |
+        sum(increase(cloudbill_fallback_attempts_total{service="cloudbill-fallback",mode="live",result="invalid"}[15m]))
+        / sum(increase(cloudbill_fallback_attempts_total{service="cloudbill-fallback",mode="live"}[15m])) >= 0.2
+      labels: {team: cloudbill-llm, severity: warning}
+      annotations: {summary: "최근 15분 검증 실패율 20% 이상"}
+    - alert: CloudBillFallbackDown
+      expr: (max(up{namespace="cloudbill-lab",service="cloudbill-fallback"}) or vector(0)) < 1
+      for: 1m
+      labels: {team: cloudbill-llm, severity: critical}
+      annotations: {summary: "Fallback 수집기 1분 이상 중단"}
+    - alert: CloudBillFallbackTest
+      expr: kube_configmap_info{namespace="cloudbill-lab",configmap="fallback-alert-drill"} == 1
+      labels: {team: cloudbill-llm, severity: test}
+      annotations: {summary: "Fallback 알림 전달 테스트"}
