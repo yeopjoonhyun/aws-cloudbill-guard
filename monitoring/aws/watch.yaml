@@ -1,0 +1,115 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+  Heartbeat:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: cloudbill-watch-heartbeat
+      Namespace: CloudBill/Watch
+      MetricName: MacOnline
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Topic]
+      OKActions: [!Ref Topic]
+  RelayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadOneWebhook
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/cloudbill-watch/slack
+  Relay:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt RelayRole.Arn
+      Runtime: python3.13
+      Handler: index.handler
+      Timeout: 20
+      Code:
+        ZipFile: |
+          import http.client, json, re
+          import boto3
+
+          def handler(event, context):
+              if 'Records' in event:
+                  alarm = json.loads(event['Records'][0]['Sns']['Message'])
+                  name, state = alarm['AlarmName'], alarm['NewStateValue']
+                  if alarm.get('OldStateValue') == 'INSUFFICIENT_DATA' and state == 'OK':
+                      return
+              else:
+                  name, state = event['detail']['alarmName'], event['detail']['state']['value']
+              if state not in ('ALARM', 'OK'):
+                  return
+              messages = {
+                  'cloudbill-watch-heartbeat': ('Mac 상태 신호 누락 · 전원/절전/네트워크/AWS 인증 확인', 'Mac 상태 신호 복구'),
+                  'cloudbill-run-failed': ('AWS 실행 실패 · CloudWatch 로그 확인', 'AWS 실행 실패 경보 해제'),
+                  'cloudbill-watch-test': ('AWS → Slack 연결 테스트', 'AWS → Slack 테스트 해제')
+              }
+              text = messages[name][state == 'OK']
+              url = boto3.client('ssm').get_parameter(Name='/cloudbill-watch/slack', WithDecryption=True)['Parameter']['Value']
+              if not re.fullmatch(r'https://hooks[.]slack[.]com/services/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+',url):
+                  raise ValueError('Invalid webhook')
+              conn = http.client.HTTPSConnection('hooks.slack.com',timeout=8)
+              try:
+                  conn.request('POST',url.removeprefix('https://hooks.slack.com'),
+                               json.dumps({'text':'CloudBill Guard · '+text}),{'Content-Type':'application/json'})
+                  response = conn.getresponse()
+                  if response.status != 200 or response.read(100).strip() != b'ok':
+                      raise RuntimeError('Slack delivery failed')
+              finally:
+                  conn.close()
+              return 'delivered'
+  AllowSNS:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Relay
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref Topic
+  Subscription:
+    Type: AWS::SNS::Subscription
+    DependsOn: AllowSNS
+    Properties:
+      Protocol: lambda
+      Endpoint: !GetAtt Relay.Arn
+      TopicArn: !Ref Topic
+  RunFailed:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [CloudWatch Alarm State Change]
+        detail:
+          alarmName: [cloudbill-run-failed]
+          state:
+            value: [ALARM, OK]
+      Targets:
+        - Id: Slack
+          Arn: !GetAtt Relay.Arn
+  AllowEvents:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Relay
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RunFailed.Arn
+Outputs:
+  Function:
+    Value: !Ref Relay
+  Topic:
+    Value: !Ref Topic
