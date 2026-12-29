@@ -17,7 +17,7 @@ CUR 2.0 형식의 **가짜 청구 데이터**를 MySQL에 적재하고, **SQL �
 | **비용 급증 오탐** | 가상 데이터 50세트에서 v1 대비 v3의 일별 오탐 1,073건 → 170건(84.2% 감소). 급증 150건 중 첫날 탐지는 149건 → 143건이라 v1을 기본값으로 유지 | [v3 평가](docs/model-evaluation/v3.md) · [v1·v2 비교](docs/model-evaluation/README.md) |
 | **통계 모델 서빙** | 로컬 K3s에서 v1 → v2 → v1 전환. 정상 요청 120건은 HTTP 200, 잘못된 입력 4건은 HTTP 400 | [KServe 검증](docs/kserve/README.md) · [실행 방법](mlops/README.md) |
 
-> 청구 검증 앱은 현재 로컬(Spring Boot + MySQL)에서 동작합니다. AWS 배포와 알림은 [예정](#진행-단계)입니다.
+> 청구 검증 앱은 12/27~12/28에 AWS(EC2 + RDS)에 배포해 [검증](docs/aws-validation-20261227.md)했고, 비용을 줄이려고 서버와 DB는 삭제했습니다. 지금은 로컬(Spring Boot + MySQL)에서 실행합니다.
 >
 > 결과물 예시: [11월 정산 리포트](docs/sample-report-2026-11.md), [11월 비용 급증 AI 요약과 검증 결과](docs/sample-ai-summary-2026-11.md) (가짜 데이터)
 
@@ -121,10 +121,11 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] 검증 속도 개선 실험 (R2 17초 → 8초 채택, 인덱스는 측정 결과 손해라 미채택)
 - [x] 월별 리포트 (계정·서비스별 합계, 전월 대비 증감률, 발견 사항을 성격별로) ([샘플](docs/sample-report-2026-11.md))
 - [x] AI 요약과 검증 (입력 가명 처리, 근거 숫자·날짜 대조, 원본 저장 후 재검증), 실제 호출 3회와 AI가 틀린 사례 기록 ([사례](docs/ai-failure-case.md))
-- [ ] SNS 알림
+- [x] SNS 알림: 일부러 실패를 내서 CloudWatch 경보와 메일 수신 확인 ([기록](docs/aws-validation-20261227.md))
 - [x] 로컬 LLM을 KServe·Argo CD로 서빙, 지표·경보·분산 추적, 요청 병렬화, 모델 크기 비교 ([기록](docs/local-llm.md))
 - [x] GitHub Actions CI: 푸시마다 Java 테스트 41개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 비밀값 검사(gitleaks), Docker 이미지 빌드
-- [ ] EC2·RDS 배포, 배포 자동화, CloudWatch
+- [x] EC2·RDS 배포, 배포 자동화, CloudWatch (12/27 생성, 12/28 삭제) ([기록](docs/aws-validation-20261227.md))
+- [ ] 서버 자동 복구: Docker 중지와 디스크 부족. 코드와 로컬 테스트만 완료, AWS 실험 전 ([설계](docs/recovery/README.md))
 
 실제 AWS CUR 파일의 적재와 형식 대조는 보류했습니다. 일정과 진행 기록은 [일정표](docs/timeline.md)에 있습니다.
 
