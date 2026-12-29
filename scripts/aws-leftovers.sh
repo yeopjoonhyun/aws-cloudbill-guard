@@ -41,5 +41,10 @@ check "로그 그룹 /cloudbill-guard" aws logs describe-log-groups \
 check "SNS 주제" aws sns list-topics --query "Topics[?contains(TopicArn, 'cloudbill')].TopicArn" --output text
 check "IAM 역할 cloudbill-*" aws iam list-roles --query "Roles[?starts_with(RoleName, 'cloudbill-')].RoleName" --output text
 
+check "경보 cloudbill-*" aws cloudwatch describe-alarms --alarm-name-prefix cloudbill- --query 'MetricAlarms[].AlarmName' --output text
+check "EventBridge 규칙 cloudbill-*" aws events list-rules --name-prefix cloudbill- --query 'Rules[].Name' --output text
+check "복구 문서 cloudbill-recover" aws ssm list-documents \
+  --filters Key=Owner,Values=Self Key=Name,Values=cloudbill-recover --query 'DocumentIdentifiers[].Name' --output text
+
 if (( left )); then echo "남은 자원이 있다. 위 목록을 확인한다"; exit 1; fi
 echo "모두 0개"

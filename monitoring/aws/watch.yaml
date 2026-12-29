@@ -53,11 +53,18 @@ Resources:
                       return
               else:
                   name, state = event['detail']['alarmName'], event['detail']['state']['value']
+                  if event['detail'].get('previousState', {}).get('value') == 'INSUFFICIENT_DATA' and state == 'OK':
+                      return
               if state not in ('ALARM', 'OK'):
                   return
               messages = {
                   'cloudbill-watch-heartbeat': ('Mac 상태 신호 누락 · 전원/절전/네트워크/AWS 인증 확인', 'Mac 상태 신호 복구'),
                   'cloudbill-run-failed': ('AWS 실행 실패 · CloudWatch 로그 확인', 'AWS 실행 실패 경보 해제'),
+                  'cloudbill-docker-fault': ('서버 Docker 중지', '서버 Docker 정상'),
+                  'cloudbill-disk-fault': ('서버 디스크 85% 이상', '서버 디스크 정상'),
+                  'cloudbill-docker-stuck': ('Docker 고장 10분째 · 직접 확인 필요', 'Docker 장기 고장 해제'),
+                  'cloudbill-disk-stuck': ('디스크 부족 10분째 · 직접 확인 필요', '디스크 장기 부족 해제'),
+                  'cloudbill-recovery-failed': ('자동 복구 실패 · 직접 확인 필요', '자동 복구 실패 해제'),
                   'cloudbill-watch-test': ('AWS → Slack 연결 테스트', 'AWS → Slack 테스트 해제')
               }
               text = messages[name][state == 'OK']
@@ -95,7 +102,7 @@ Resources:
         source: [aws.cloudwatch]
         detail-type: [CloudWatch Alarm State Change]
         detail:
-          alarmName: [cloudbill-run-failed]
+          alarmName: [cloudbill-run-failed, cloudbill-docker-fault, cloudbill-disk-fault, cloudbill-docker-stuck, cloudbill-disk-stuck]
           state:
             value: [ALARM, OK]
       Targets:

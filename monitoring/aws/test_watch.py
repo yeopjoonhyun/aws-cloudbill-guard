@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import textwrap
 import unittest
@@ -24,6 +25,15 @@ class WatchTest(unittest.TestCase):
                 event = {'detail':{'alarmName':'cloudbill-run-failed','state':{'value':state}}}
                 self.assertEqual(env['handler'](event,None),'delivered')
             self.assertEqual(conn.request.call_count,4)
+            # 경보 규칙과 복구 절차가 보내는 이름은 모두 문구가 있어야 한다. 없으면 Slack이 조용히 실패한다
+            names = re.search(r'alarmName: \[(cloudbill-run-failed.*)\]', Path(__file__).with_name('watch.yaml').read_text())
+            for name in names.group(1).split(', ') + ['cloudbill-recovery-failed']:
+                event = {'Records':[{'Sns':{'Message':json.dumps(dict(AlarmName=name, NewStateValue='ALARM'))}}]}
+                self.assertEqual(env['handler'](event,None),'delivered')
+            # 경보가 처음 만들어져 정상이 된 것은 알리지 않는다
+            event = {'detail':{'alarmName':'cloudbill-disk-fault','state':{'value':'OK'},'previousState':{'value':'INSUFFICIENT_DATA'}}}
+            self.assertIsNone(env['handler'](event,None))
+            event = {'detail':{'alarmName':'cloudbill-run-failed','state':{'value':'ALARM'}}}
             resp.status = 403
             with self.assertRaises(RuntimeError):
                 env['handler'](event,None)
