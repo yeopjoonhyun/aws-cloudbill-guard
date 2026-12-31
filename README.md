@@ -109,7 +109,8 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 | 서빙·배포 | K3s, KServe, Argo CD, Helm, Kustomize |
 | 관측 | Prometheus, Grafana, Alertmanager, OpenTelemetry, Tempo |
 | CI | GitHub Actions, Docker, gitleaks |
-| 예정 | AWS (S3, EC2, RDS, CloudWatch, SNS) |
+| AWS (배포 검증 후 삭제) | EC2, RDS, CloudWatch, SNS, Systems Manager, Terraform |
+| 보류 | S3 (실제 CUR 파일 받기) |
 
 ## 진행 단계
 
@@ -123,7 +124,7 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] AI 요약과 검증 (입력 가명 처리, 근거 숫자·날짜 대조, 원본 저장 후 재검증), 실제 호출 3회와 AI가 틀린 사례 기록 ([사례](docs/ai-failure-case.md))
 - [x] SNS 알림: 일부러 실패를 내서 CloudWatch 경보와 메일 수신 확인 ([기록](docs/aws-validation-20261227.md))
 - [x] 로컬 LLM을 KServe·Argo CD로 서빙, 지표·경보·분산 추적, 요청 병렬화, 모델 크기 비교 ([기록](docs/local-llm.md))
-- [x] GitHub Actions CI: 푸시마다 Java 테스트 41개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 비밀값 검사(gitleaks), Docker 이미지 빌드
+- [x] GitHub Actions CI: 푸시마다 Java 테스트 54개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 비밀값 검사(gitleaks), Docker 이미지 빌드
 - [x] EC2·RDS 배포, 배포 자동화, CloudWatch (12/27 생성, 12/28 삭제) ([기록](docs/aws-validation-20261227.md))
 - [ ] 서버 자동 복구: Docker 중지와 디스크 부족. 코드와 로컬 테스트만 완료, AWS 실험 전 ([설계](docs/recovery/README.md))
 
@@ -148,7 +149,7 @@ set -a; source .env; set +a
 ./gradlew bootRun --args="ai-summary --month 2026-11 --from data/reports/ai-raw-2026-11.json"  # 저장한 응답 다시 검증 (호출 없음)
 ./gradlew bootRun --args="score --seeds 41-60"             # 탐지율·처리 시간 측정
 ./gradlew bootRun --args="score --seeds 42-44 --accounts 50"  # 규모를 바꿔 측정
-./gradlew test                                             # 테스트 41개 (테스트 전용 DB cloudbill_test 사용, 탐지율 회귀 검사 포함)
+./gradlew test                                             # 테스트 54개 (테스트 전용 DB cloudbill_test 사용, 탐지율 회귀 검사 포함)
 ```
 
 ## 폴더 구조
@@ -169,7 +170,7 @@ docs/                          # 기획, 결정 기록, 측정, 그림
 
 12/27 시드니 EC2와 RDS에서 가상 데이터 11,143행을 6.181초에 적재하고 1.161초에 검증했습니다. 12/28 같은 시드에서 CSV 적재는 3.030초, SQL 검증은 0.508초였습니다. 두 번 모두 정답 60개를 탐지했고 오탐은 없었습니다. [실측 결과와 비용 반영 범위](docs/aws-validation-20261227.md) · [시연 영상 2분 30초](docs/demo/CloudBill-Guard.mp4) · [11월 가상 정산서](docs/demo/report-2026-11.md)
 
-Claude API는 최소 금액 5달러를 충전했고, 실제로 쓴 것은 3회 호출에 약 0.003달러입니다. 12/27~28에 EC2(`t4g.small`)와 RDS(`db.t4g.micro`)를 최대 2일 켜 두면 시드니 온디맨드 단가 기준 **약 2.7달러**로 추산합니다. 삭제를 잊고 한 달 켜 두면 약 41달러입니다. NAT Gateway는 쓰지 않습니다. Claude 요약은 가장 싼 모델(Haiku 5.5)로 1회 약 0.001달러(실측)입니다. [단가 출처와 계산](docs/cost.md)
+Claude API는 최소 금액 5달러를 충전했고, 실제로 쓴 것은 3회 호출에 약 0.003달러입니다. 12/27~28에 EC2(`t4g.small`)와 RDS(`db.t4g.micro`)를 약 23시간 켠 사용료는 **약 0.81달러**(12/30 조회)이고 전액 크레딧으로 처리됐습니다. 삭제를 잊고 한 달 켜 두면 약 41달러로 추산합니다. NAT Gateway는 쓰지 않습니다. Claude 요약은 가장 싼 모델(Haiku 5.5)로 1회 약 0.001달러(실측)입니다. [항목별 비용과 계산](docs/cost.md)
 
 ## 설계에서 내린 결정
 

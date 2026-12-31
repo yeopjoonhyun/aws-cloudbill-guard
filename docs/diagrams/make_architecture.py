@@ -100,7 +100,7 @@ def lane(y, h, title, color, steps, step_w, dash_color, planned=False, arrows=Tr
 text(43, 57, "CloudBill Guard 아키텍처", "title")
 text(45, 91, "AWS 청구 데이터(CUR) 정산 검증 · 비용 이상 탐지 · 가짜 데이터와 정답지로 탐지율 측정", "small", SUB)
 add(f'<rect x="1136" y="38" width="340" height="39" rx="20" fill="#e9f0fa" stroke="#c8d7ed"/>')
-text(1306, 63, "지금: 로컬 실행 · 로컬 K3s 서빙  ·  AWS 배포는 예정", "micro", BLUE, "middle")
+text(1306, 63, "지금: 로컬 실행 · 로컬 K3s 서빙  ·  AWS는 검증 후 삭제", "micro", BLUE, "middle")
 
 # ---------- 1. 데이터 흐름 ----------
 add(f'<rect x="43" y="118" width="1434" height="592" rx="18" fill="white" stroke="#9ab0c9"/>')
@@ -122,7 +122,7 @@ text(81, 543, "같은 적재기를 지난다", "small", "#3e5a34")
 
 # 적재
 card(399, 222, 268, 68, "load", "CSV 적재기", "한 줄씩 읽어 5,000행씩")
-card(399, 346, 268, 76, "icon-rds", "MySQL 8.4", "지금 로컬 · RDS로 옮길 예정", isize=43)
+card(399, 346, 268, 76, "icon-rds", "MySQL 8.4", "지금 로컬 · RDS에서도 검증", isize=43)
 pill(533, 436, 250, "결제 계정·청구 기간 단위로 교체", "#dceff2", "#205964")
 card(399, 486, 268, 62, "flask", "테스트 전용 DB", "cloudbill_test", isize=34)
 
@@ -151,7 +151,7 @@ card(1069, 316, 372, 68, "target", "채점기 · score", "정답지와 대조 ·
 text(1071, 418, "리포트와 알림", "micro", SUB)
 card(1069, 428, 372, 62, "report", "월별 리포트", "계정·서비스별 합계 · 전월 대비", isize=34)
 card(1069, 502, 372, 62, "ai", "AI 요약 + SQL 검증", "Haiku 5.5 또는 로컬 Qwen · 숫자를 DB와 대조", isize=34)
-card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "CloudWatch 경보 → 메일", planned=True, isize=34)
+card(1069, 576, 372, 62, "bell", "Amazon SNS 알림", "CloudWatch 경보 → 메일", isize=34)
 
 # 화살표
 arrow("M347 256H395")                                   # 생성기 → 적재기
@@ -184,16 +184,15 @@ lane(902, 150, "로컬 K3s · 모델 서빙과 운영", BLUE, [
 ], 254, BLUE, arrows=False)
 text(1457, 938, "AI 요약의 로컬 LLM과 이상 탐지 모델을 여기서 서빙", "small", SUB, "end")
 
-# ---------- 4. AWS 배포 경로 (CI만 구현) ----------
+# ---------- 4. AWS 배포 경로 (12/27~28 배포 후 삭제) ----------
 lane(1072, 150, "AWS 배포 경로", BROWN, [
-    ("branch", "GitHub Actions", "테스트 · 비밀키 검사 · 빌드", True),
-    ("box", "Docker 이미지", "CI에서 빌드 확인", True),
+    ("branch", "GitHub Actions", "테스트 · 비밀키 검사 · 빌드"),
+    ("box", "Docker 이미지", "CI 확인 · EC2에서 빌드"),
     ("server", "Amazon EC2", "적재 · 검증 배치"),
     ("icon-rds", "Amazon RDS", "MySQL"),
     ("icon-logs", "Amazon CloudWatch", "로그 · 실패 경보"),
-], 254, BROWN, planned=True)
-add(f'<rect x="222" y="1088" width="96" height="24" rx="12" fill="#eef1f6"/>')
-text(270, 1105, "EC2부터 예정", "micro", SUB, "middle")
+], 254, BROWN)
+text(1457, 1108, "2026-12-27~28 배포해 검증하고 삭제", "small", SUB, "end")
 
 # ---------- 범례 ----------
 ly = 1250
@@ -212,7 +211,7 @@ markers = "".join(
     f'<path d="M0 0L10 5L0 10z" fill="{c}"/></marker>'
     for k, c in {"b": BLUE, "g": GRAY, "p": PURPLE, "t": TEAL, "o": BROWN}.items())
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="title desc">
-<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AI 요약은 Claude 또는 로컬 K3s의 KServe(Qwen)로 만들고 DB 숫자와 대조한다. K3s에서 Argo CD, Prometheus, Alertmanager, Tempo로 배포와 관측을 한다. CI는 구현, AWS 배포와 알림은 예정.</desc>
+<title id="title">CloudBill Guard 아키텍처</title><desc id="desc">가짜 CUR 데이터와 실제 CUR를 같은 적재기로 MySQL에 넣고, SQL 검증 규칙 7개로 정산 오류와 비용 급증을 찾는다. 정답지와 대조해 탐지율을 잰다. AI 요약은 Claude 또는 로컬 K3s의 KServe(Qwen)로 만들고 DB 숫자와 대조한다. K3s에서 Argo CD, Prometheus, Alertmanager, Tempo로 배포와 관측을 한다. CI를 거쳐 AWS(EC2, RDS)에 배포해 검증했고 지금은 삭제했다. 실제 CUR를 받는 S3는 예정.</desc>
 <style>text{{font-family:"Apple SD Gothic Neo","Noto Sans CJK KR","Noto Sans KR","Malgun Gothic",sans-serif}} .title{{font-size:36px;font-weight:800}} .section{{font-size:21px;font-weight:760}} .tier{{font-size:17px;font-weight:750}} .label{{font-size:17px;font-weight:740}} .small{{font-size:14px;font-weight:520}} .micro{{font-size:13px;font-weight:650}}</style>
 <defs>{markers}
 {(HERE / "aws-icons.svgfrag").read_text(encoding="utf-8")}
