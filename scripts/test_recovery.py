@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -64,7 +65,30 @@ class Fault(unittest.TestCase):
         self.assertEqual(run(HERE / 'recovery-fault.sh', 'docker'), (2, ''))
 
 
+class Ssm(unittest.TestCase):
+    def test_success_output_has_no_stderr(self):
+        # systemctl mask는 성공해도 stderr에 글을 남긴다. 섞이면 마지막 줄의 고장 시각을 못 읽는다
+        err = 'Created symlink /run/systemd/system/docker.service -> /dev/null.'
+        def aws(_, command, *args):
+            return {'send-command': {'Command': {'CommandId': 'c'}},
+                    'list-command-invocations': {'CommandInvocations': [{
+                        'Status': 'Success',
+                        'CommandPlugins': [{'Output': f'123\n----------ERROR-------\n{err}'}]}]},
+                    'get-command-invocation': {'Status': 'Success', 'StandardOutputContent': '123\n',
+                                               'StandardErrorContent': err}}[command]
+        with mock.patch.object(lab, 'aws', aws), mock.patch.object(lab.time, 'sleep'):
+            self.assertEqual(lab.ssm('i', lab.HEALTHY), (True, '123'))
+
+
 class Measure(unittest.TestCase):
+    def test_baseline_really_runs_the_app(self):
+        # check.sh docker는 Docker가 꺼져 있으면 앱을 실행하기 전에 끝난다
+        sent = []
+        with mock.patch.object(lab, 'send', lambda _, *c: sent.append(c) or (False, ''), create=True), \
+                mock.patch.object(lab, 'wait', return_value=None):
+            lab.measure('baseline', 'docker', 'a', 'i', 0)
+        self.assertEqual(sent, [('cloudbill validate',)])
+
     def test_first_alarm_after_fault(self):
         at = lambda s: datetime.fromtimestamp(s, timezone.utc).isoformat()
         items = [dict(Timestamp=at(300), HistorySummary='Alarm updated from OK to ALARM'),

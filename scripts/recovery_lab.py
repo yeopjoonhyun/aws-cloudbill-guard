@@ -32,17 +32,23 @@ def aws(*args):
     return json.loads(out) if out.strip() else {}
 
 
-def ssm(instance, path, arg=''):
-    """서버에서 스크립트를 돌리고 (성공 여부, 출력)을 돌려준다."""
-    params = json.dumps({'commands': [f'set -- {arg}', path.read_text()]})
+def send(instance, *commands):
+    """서버에서 명령을 돌리고 (성공 여부, 출력)을 돌려준다. 성공이면 stdout만, 실패면 stderr까지."""
+    params = json.dumps({'commands': commands})
     cid = aws('ssm', 'send-command', '--instance-ids', instance, '--document-name', 'AWS-RunShellScript',
               '--parameters', params)['Command']['CommandId']
     for _ in range(200):
         time.sleep(3)
-        inv = aws('ssm', 'list-command-invocations', '--command-id', cid, '--details')['CommandInvocations']
-        if inv and inv[0]['Status'] not in ('Pending', 'InProgress', 'Delayed'):
-            return inv[0]['Status'] == 'Success', inv[0]['CommandPlugins'][0]['Output'].strip()
+        found = aws('ssm', 'list-command-invocations', '--command-id', cid)['CommandInvocations']
+        if found and found[0]['Status'] not in ('Pending', 'InProgress', 'Delayed'):
+            inv = aws('ssm', 'get-command-invocation', '--command-id', cid, '--instance-id', instance)
+            ok = inv['Status'] == 'Success'
+            return ok, (inv['StandardOutputContent'] + ('' if ok else inv['StandardErrorContent'])).strip()
     return False, '10분 안에 끝나지 않았다'
+
+
+def ssm(instance, path, arg=''):
+    return send(instance, f'set -- {arg}', path.read_text())
 
 
 def state(alarm):
@@ -124,7 +130,7 @@ def measure(mode, fault, alarm, instance, broken):
     """고장 난 뒤를 지켜보고 결과 한 줄을 만든다."""
     row = dict(mode=mode, fault=fault, detect_s='', repair_s='', success='', note='')
     if mode == 'baseline':
-        ran, _ = ssm(instance, CHECK, 'docker')  # 고장 난 채로 앱을 한 번 실행한다
+        ran, _ = send(instance, 'cloudbill validate')  # 고장 난 채로 앱을 한 번 실행한다
         row['note'] = f"앱 실행 {'성공' if ran else '실패'}, 경보 "
     seen = wait(alarm, lambda: alarm_time(alarm, broken), 900)
     if not seen:
