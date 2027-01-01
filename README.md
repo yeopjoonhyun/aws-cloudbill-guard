@@ -124,7 +124,7 @@ R4 금액은 리소스 하나의 한 달 치라 다른 규칙보다 훨씬 커�
 - [x] AI 요약과 검증 (입력 가명 처리, 근거 숫자·날짜 대조, 원본 저장 후 재검증), 실제 호출 3회와 AI가 틀린 사례 기록 ([사례](docs/ai-failure-case.md))
 - [x] SNS 알림: 일부러 실패를 내서 CloudWatch 경보와 메일 수신 확인 ([기록](docs/aws-validation-20261227.md))
 - [x] 로컬 LLM을 KServe·Argo CD로 서빙, 지표·경보·분산 추적, 요청 병렬화, 모델 크기 비교 ([기록](docs/local-llm.md))
-- [x] GitHub Actions CI: 푸시마다 Java 테스트 54개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 비밀값 검사(gitleaks), Docker 이미지 빌드
+- [x] GitHub Actions CI: 푸시마다 Java 테스트 54개(탐지율 회귀 검사 포함)와 KServe 모델 테스트 5개, 자동 복구·알림 테스트 12개, 비밀값 검사(gitleaks), Docker 이미지 빌드
 - [x] EC2·RDS 배포, 배포 자동화, CloudWatch (12/27 생성, 12/28 삭제) ([기록](docs/aws-validation-20261227.md))
 - [ ] 서버 자동 복구: Docker 중지와 디스크 부족. 코드와 로컬 테스트만 완료, AWS 실험 전 ([설계](docs/recovery/README.md))
 
